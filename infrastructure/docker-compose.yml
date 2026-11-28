@@ -79,6 +79,8 @@ services:
     <<: *spring-common
     build: ./api-gateway
     container_name: api-gateway
+    environment:
+      <<: *spring-env
     ports:
       - "8080:8080"
     depends_on:
@@ -98,7 +100,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/00-create-databases.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 5s
@@ -155,6 +157,8 @@ services:
     profiles: ["services"]
     environment:
       <<: *spring-env
+      # Dev-only: local API testing profile.
+      SPRING_PROFILES_ACTIVE: dev
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hackathon_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
