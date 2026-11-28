@@ -1,2 +1,57 @@
 server:
   port: 8080
+
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: user-service-api
+          uri: lb://user-service
+          predicates:
+            - Path=/api/utilisateurs/**,/api/entreprises/**
+        - id: user-service-openapi
+          uri: lb://user-service
+          predicates:
+            - Path=/user-service/v3/api-docs,/user-service/v3/api-docs/**
+          filters:
+            - RewritePath=/user-service/(?<segment>.*), /$\{segment}
+        - id: hackathon-service-api
+          uri: lb://hackathon-service
+          predicates:
+            - Path=/api/hackathons/**,/api/equipes/**,/api/inscriptions/**
+        - id: hackathon-service-openapi
+          uri: lb://hackathon-service
+          predicates:
+            - Path=/hackathon-service/v3/api-docs,/hackathon-service/v3/api-docs/**
+          filters:
+            - RewritePath=/hackathon-service/(?<segment>.*), /$\{segment}
+        - id: probleme-service-api
+          uri: lb://probleme-service
+          predicates:
+            - Path=/api/problemes/**
+        - id: soumission-service-api
+          uri: lb://soumission-service
+          predicates:
+            - Path=/api/soumissions/**
+        - id: execution-service-api
+          uri: lb://execution-service
+          predicates:
+            - Path=/api/executions/**
+        - id: classement-service-api
+          uri: lb://classement-service
+          predicates:
+            - Path=/api/classements/**
+        - id: talent-service-api
+          uri: lb://talent-service
+          predicates:
+            - Path=/api/portfolios/**,/api/recrutements/**
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls:
+      - name: User Service
+        url: /user-service/v3/api-docs
+      - name: Hackathon Service
+        url: /hackathon-service/v3/api-docs

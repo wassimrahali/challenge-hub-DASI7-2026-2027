@@ -14,10 +14,22 @@ spring:
           uri: lb://user-service
           predicates:
             - Path=/api/utilisateurs/**,/api/entreprises/**
+        - id: user-service-openapi
+          uri: lb://user-service
+          predicates:
+            - Path=/user-service/v3/api-docs,/user-service/v3/api-docs/**
+          filters:
+            - RewritePath=/user-service/(?<segment>.*), /$\{segment}
         - id: hackathon-service
           uri: lb://hackathon-service
           predicates:
             - Path=/api/hackathons/**,/api/equipes/**,/api/inscriptions/**
+        - id: hackathon-service-openapi
+          uri: lb://hackathon-service
+          predicates:
+            - Path=/hackathon-service/v3/api-docs,/hackathon-service/v3/api-docs/**
+          filters:
+            - RewritePath=/hackathon-service/(?<segment>.*), /$\{segment}
         - id: probleme-service
           uri: lb://probleme-service
           predicates:
@@ -56,7 +68,8 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: http://localhost:8180/realms/challengehub
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/challengehub}
+          jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:http://localhost:8180/realms/challengehub/protocol/openid-connect/certs}
 
 server:
   port: 8080
@@ -64,7 +77,17 @@ server:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls:
+      - name: User Service
+        url: /user-service/v3/api-docs
+      - name: Hackathon Service
+        url: /hackathon-service/v3/api-docs
 
 management:
   endpoints:
