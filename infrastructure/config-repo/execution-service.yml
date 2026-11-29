@@ -1,2 +1,9 @@
 server:
   port: 8085
+
+ms3:
+  url: http://probleme-service:8083
+ms4:
+  url: http://soumission-service:8084
+ms6:
+  url: http://classement-service:8086

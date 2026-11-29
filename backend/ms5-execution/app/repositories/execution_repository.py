@@ -21,6 +21,30 @@ class ExecutionRepository:
         )
         return self.session.execute(stmt).scalar_one_or_none()
 
+    def list_best_by_problem(self, probleme_id: str) -> list[Execution]:
+        """Retourne la meilleure exécution terminée de chaque équipe pour un problème."""
+        stmt = (
+            select(Execution)
+            .where(
+                Execution.probleme_id == probleme_id,
+                Execution.statut == StatutExecution.TERMINEE,
+            )
+            .options(selectinload(Execution.resultats))
+            .order_by(
+                Execution.equipe_id,
+                Execution.pourcentage.desc(),
+                Execution.executee_le.asc(),
+                Execution.id.asc(),
+            )
+        )
+        best_by_team: dict[str, Execution] = {}
+        for execution in self.session.execute(stmt).scalars():
+            best_by_team.setdefault(execution.equipe_id, execution)
+        return sorted(
+            best_by_team.values(),
+            key=lambda execution: (-execution.pourcentage, execution.equipe_id),
+        )
+
     def list_scores_a_envoyer(self, limit: int) -> list[Execution]:
         stmt = (
             select(Execution)

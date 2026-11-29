@@ -29,6 +29,7 @@ dist/
 coverage/
 .env
 .env.*
+!backend/ms5-execution/.env.example
 
 # Java / JVM
 *.class

@@ -198,12 +198,23 @@ services:
     restart: unless-stopped
     environment:
       EUREKA_SERVER: http://eureka-server:8761/eureka/
-      CONFIG_SERVER: http://config-server:8888
+      CONFIG_SERVER_URL: http://config-server:8888
       DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/execution_db
+      EXECUTION_RUNNER_IMAGE: challengehub-ms5-runner:local
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     ports: ["8085:8085"]
     depends_on:
       mysql: { condition: service_healthy }
       config-server: { condition: service_started }
+      execution-runner: { condition: service_completed_successfully }
+    networks: [challengehub]
+
+  execution-runner:
+    image: challengehub-ms5-runner:local
+    build: ../backend/ms5-execution/runner
+    profiles: ["services"]
+    entrypoint: ["sh", "-c", "exit 0"]
     networks: [challengehub]
 
   classement-service:

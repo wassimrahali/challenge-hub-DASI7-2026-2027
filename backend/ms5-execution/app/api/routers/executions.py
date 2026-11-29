@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
 from app.api.deps import get_container, get_execution_service
 from app.core.container import Container
@@ -40,6 +40,19 @@ async def lancer_execution(
     execution, soumission = await service.accept(body.soumission_id)
     background.add_task(run_execution_task, container, body.soumission_id, soumission)
     return ExecutionAccepted(soumissionId=execution.soumission_id, statut=execution.statut)
+
+
+@router.get(
+    "/meilleures",
+    response_model=list[ExecutionOut],
+    summary="Meilleure exécution terminée par équipe pour un problème",
+)
+def lire_meilleures_executions(
+    probleme_id: str = Query(alias="problemeId", min_length=1, max_length=64),
+    service: ExecutionService = Depends(get_execution_service),
+) -> list[ExecutionOut]:
+    executions = service.repo.list_best_by_problem(probleme_id)
+    return [to_execution_out(execution) for execution in executions]
 
 
 @router.get(

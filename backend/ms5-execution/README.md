@@ -11,7 +11,7 @@ Service FastAPI qui exécute le code soumis (Python ou Java) contre les tests d'
 
 ## Installation
 
-Prérequis : Python 3.11, MySQL 8.
+Prérequis : Python 3.11, MySQL 8 et Docker Engine (l'exécuteur démarre un conteneur jetable par cas de test).
 
 ```bash
 cd backend/ms5-execution
@@ -27,6 +27,14 @@ cp .env.example .env        # puis adapter DATABASE_URL, MS3_URL, MS4_URL, MS6_U
 mysql -u root -p -e "CREATE DATABASE execution_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 alembic upgrade head
 ```
+
+Construire l'image de sandbox avant le lancement local :
+
+```bash
+docker build -t challengehub-ms5-runner:local runner
+```
+
+Le service nécessite l'accès au socket Docker (`/var/run/docker.sock` dans Compose) pour créer les conteneurs d'exécution. Le profil Compose `services` construit automatiquement l'image runner.
 
 ## Démarrage
 
@@ -52,5 +60,6 @@ Les tests utilisent SQLite en mémoire et de faux clients MS3/MS4/MS6 : ni MySQL
 ## État
 
 - Fait : API, modèle de données, migration, clients résilients, Eureka, renvoi des scores.
-- À faire : l'exécuteur de code (`app/executor/`). Tant qu'il n'est pas implémenté, toute exécution passe en `ERREUR`.
-- À faire : `GET /api/executions/meilleures?problemeId=` et le contrôle d'accès 403 (propriétaire de la soumission).
+- L'exécution utilise un conteneur jetable sans réseau, en lecture seule, avec limites CPU, mémoire, processus, temps et sortie.
+- `GET /api/executions/meilleures?problemeId=` renvoie la meilleure exécution terminée par équipe, triée par score décroissant.
+- Le contrôle d'accès 403 sur `GET /api/executions/{soumissionId}` attend que MS4 expose l'identifiant du participant propriétaire dans sa réponse de soumission. Le contrat actuel expose seulement l'identifiant d'équipe.
