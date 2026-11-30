@@ -94,3 +94,22 @@ def test_health(env):
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "UP"
+
+
+def test_health_via_gateway_alias(env):
+    client, _ = env
+    r = client.get("/api/executions/health")
+    assert r.status_code == 200
+    assert r.json()["components"]["db"]["status"] == "UP"
+
+
+def test_smoke_test_python_java_et_base(env):
+    client, _ = env
+    r = client.get("/api/executions/test")
+    assert r.status_code == 200
+    assert r.json() == {
+        "service": "MS5 Execution",
+        "status": "UP",
+        "checks": {"db": "UP", "python": "UP", "java": "UP"},
+        "details": {},
+    }

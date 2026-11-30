@@ -62,6 +62,8 @@ class FakeExecutor(CodeExecutor):
     """Réussit le test t1 (visible), échoue le test t2 (caché)."""
 
     def run_test(self, *, code, langage, test_case, limits):
+        if test_case.id.startswith("smoke-"):
+            return TestRunResult(StatutTest.PASSED, 5, "MS5_OK")
         if test_case.id == "t1":
             return TestRunResult(StatutTest.PASSED, 5, "1")
         return TestRunResult(StatutTest.WRONG_ANSWER, 7, "secret")
