@@ -1,9 +1,12 @@
 
 package tn.esprit.challengehub.probleme.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
+
+import tn.esprit.challengehub.probleme.dto.ProblemeRequest;
 import tn.esprit.challengehub.probleme.entity.Probleme;
 import tn.esprit.challengehub.probleme.service.ProblemeService;
 
@@ -28,14 +31,16 @@ public class ProblemeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Probleme add(@RequestBody Probleme probleme) {
-        return service.add(probleme);
+    public Probleme add(
+            @Valid @RequestBody ProblemeRequest request) {
+        return service.add(request);
     }
 
     @PutMapping("/{id}")
-    public Probleme update(@PathVariable Long id,
-                           @RequestBody Probleme probleme) {
-        return service.update(id, probleme);
+    public Probleme update(
+            @PathVariable Long id,
+            @Valid @RequestBody ProblemeRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
@@ -45,7 +50,8 @@ public class ProblemeController {
     }
 
     @GetMapping("/hackathon/{id}")
-    public List<Probleme> getByHackathon(@PathVariable Long id) {
+    public List<Probleme> getByHackathon(
+            @PathVariable Long id) {
         return service.getByHackathon(id);
     }
 }
