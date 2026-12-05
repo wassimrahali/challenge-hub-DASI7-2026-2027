@@ -1,20 +1,51 @@
+
 package tn.esprit.challengehub.probleme.controller;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import tn.esprit.challengehub.probleme.entity.Probleme;
 import tn.esprit.challengehub.probleme.service.ProblemeService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/problemes")
+@RequiredArgsConstructor
 public class ProblemeController {
 
     private final ProblemeService service;
 
-    public ProblemeController(ProblemeService service) {
-        this.service = service;
+    @GetMapping
+    public List<Probleme> getAll() {
+        return service.getAll();
     }
 
-    @GetMapping("/test")
-    public String test() {
-        return service.test();
+    @GetMapping("/{id}")
+    public Probleme getById(@PathVariable Long id) {
+        return service.getById(id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Probleme add(@RequestBody Probleme probleme) {
+        return service.add(probleme);
+    }
+
+    @PutMapping("/{id}")
+    public Probleme update(@PathVariable Long id,
+                           @RequestBody Probleme probleme) {
+        return service.update(id, probleme);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
+    }
+
+    @GetMapping("/hackathon/{id}")
+    public List<Probleme> getByHackathon(@PathVariable Long id) {
+        return service.getByHackathon(id);
     }
 }
