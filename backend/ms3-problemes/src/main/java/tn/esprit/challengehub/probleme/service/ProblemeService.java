@@ -1,27 +1,31 @@
 
 package tn.esprit.challengehub.probleme.service;
+import tn.esprit.challengehub.probleme.repository.CasDeTestRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
 import tn.esprit.challengehub.probleme.entity.Probleme;
+import tn.esprit.challengehub.probleme.dto.ProblemeRequest;
 import tn.esprit.challengehub.probleme.repository.ProblemeRepository;
+import tn.esprit.challengehub.probleme.client.HackathonClient;
 
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class ProblemeService {
-
+    private final CasDeTestRepository casDeTestRepository;
     private final ProblemeRepository repository;
+    private final HackathonClient hackathonClient;
 
-    // Afficher tous les problemes
     public List<Probleme> getAll() {
         return repository.findAll();
     }
 
-    // Rechercher un probleme par ID
     public Probleme getById(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -29,34 +33,50 @@ public class ProblemeService {
                         "Probleme introuvable"));
     }
 
-    // Ajouter un probleme
-    public Probleme add(Probleme probleme) {
-        probleme.setId(null);
+    public Probleme add(ProblemeRequest request) {
+
+        hackathonClient.verifierHackathon(request.getHackathonId());
+
+        Probleme probleme = new Probleme();
+        remplirProbleme(probleme, request);
+
         return repository.save(probleme);
     }
 
-    // Modifier un probleme
-    public Probleme update(Long id, Probleme probleme) {
-        Probleme existing = getById(id);
+    public Probleme update(Long id, ProblemeRequest request) {
 
-        existing.setTitre(probleme.getTitre());
-        existing.setDescription(probleme.getDescription());
-        existing.setDifficulte(probleme.getDifficulte());
-        existing.setPoints(probleme.getPoints());
-        existing.setLimiteTemps(probleme.getLimiteTemps());
-        existing.setLimiteMemoire(probleme.getLimiteMemoire());
-        existing.setHackathonId(probleme.getHackathonId());
+        Probleme probleme = getById(id);
 
-        return repository.save(existing);
+        hackathonClient.verifierHackathon(request.getHackathonId());
+
+        remplirProbleme(probleme, request);
+
+        return repository.save(probleme);
     }
 
-    // Supprimer un probleme
+    @Transactional
     public void delete(Long id) {
-        repository.delete(getById(id));
+
+        Probleme probleme = getById(id);
+
+        casDeTestRepository.deleteByProblemeId(id);
+
+        repository.delete(probleme);
     }
 
-    // Rechercher les problemes par hackathon
     public List<Probleme> getByHackathon(Long hackathonId) {
         return repository.findByHackathonId(hackathonId);
+    }
+
+    private void remplirProbleme(Probleme probleme,
+                                 ProblemeRequest request) {
+
+        probleme.setTitre(request.getTitre());
+        probleme.setDescription(request.getDescription());
+        probleme.setDifficulte(request.getDifficulte());
+        probleme.setPoints(request.getPoints());
+        probleme.setLimiteTemps(request.getLimiteTemps());
+        probleme.setLimiteMemoire(request.getLimiteMemoire());
+        probleme.setHackathonId(request.getHackathonId());
     }
 }
