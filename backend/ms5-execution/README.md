@@ -1,6 +1,6 @@
 # MS5 — Exécution
 
-Service FastAPI qui exécute le code soumis (Python ou Java) contre les tests d'un problème et calcule le pourcentage de réussite. Port **8085**, base MySQL `execution_db`, enregistré dans Eureka. Sans Docker : tout se lance en local.
+Service FastAPI qui exécute le code soumis (Python ou Java) contre les tests d'un problème et calcule le pourcentage de réussite. Port **8085**, base MySQL `execution_db`, enregistré dans Eureka. Le code est récupéré depuis MS4 et les tests depuis MS3; Docker Engine est requis pour l'exécuter dans un runner isolé.
 
 ## Flux
 
@@ -8,6 +8,8 @@ Service FastAPI qui exécute le code soumis (Python ou Java) contre les tests d'
 2. En arrière-plan : lecture de la soumission (MS4) et des tests (MS3), exécution, enregistrement du résultat.
 3. MS4 reçoit le statut `EXÉCUTÉE` (ou `ERREUR`), MS6 reçoit le score. Si MS6 est injoignable, `score_transmis` reste à `false` et une tâche planifiée renvoie le score.
 4. Le participant lit le résultat avec `GET /api/executions/{soumissionId}`.
+
+Le score est la somme des poids des tests réussis divisée par la somme de tous les poids, multipliée par 100. Chaque résultat et le score final sont persistés dans MySQL.
 
 ## Installation
 
@@ -44,6 +46,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8085 --reload
 
 - Swagger : http://localhost:8085/docs
 - Santé : http://localhost:8085/health
+- Via la Gateway : http://localhost:8080/api/executions/health
+- Test fonctionnel (DB + runners Python et Java) : http://localhost:8080/api/executions/test
+- Swagger Gateway : http://localhost:8080/swagger-ui.html (Execution Service / MS5)
 
 ## Configuration
 

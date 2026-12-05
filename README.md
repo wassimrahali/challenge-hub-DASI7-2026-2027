@@ -1,4 +1,4 @@
-# ChallengeHub(Had maymess khedmet lekhir )
+# ChallengeHub
 
 Plateforme de hackathons avec évaluation automatique du code et recrutement des meilleurs développeurs.
 

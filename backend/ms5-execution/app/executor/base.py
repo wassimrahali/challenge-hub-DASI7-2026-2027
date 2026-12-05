@@ -1,9 +1,4 @@
-"""Abstraction de l'exécuteur de code.
-
-L'implémentation (sous-processus isolé : limites de temps et de mémoire, sans réseau,
-répertoire temporaire jetable, utilisateur sans privilèges) viendra à l'étape suivante.
-Le reste du service ne dépend que de cette interface.
-"""
+"""Contrat de l'exécuteur Docker, avec ressources et permissions bornées."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 

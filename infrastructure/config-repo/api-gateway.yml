@@ -46,12 +46,24 @@ spring:
           uri: lb://soumission-service
           predicates:
             - Path=/api/soumissions/**
-
+        - id: execution-service-health
+          uri: lb://EXECUTION-SERVICE
+          predicates:
+            - Path=/api/executions/health
+            - Method=GET
+          filters:
+            - SetPath=/health
         - id: execution-service-api
-          uri: lb://execution-service
+          uri: lb://EXECUTION-SERVICE
           predicates:
             - Path=/api/executions/**
-
+        - id: execution-service-openapi
+          uri: lb://EXECUTION-SERVICE
+          predicates:
+            - Path=/execution-service/openapi.json
+            - Method=GET
+          filters:
+            - SetPath=/openapi.json
         - id: classement-service-api
           uri: lb://classement-service
           predicates:
@@ -75,3 +87,5 @@ springdoc:
 
       - name: Probleme Service
         url: /probleme-service/v3/api-docs
+      - name: Execution Service (MS5)
+        url: /execution-service/openapi.json

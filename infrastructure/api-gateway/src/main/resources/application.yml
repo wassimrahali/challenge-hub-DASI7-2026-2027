@@ -38,10 +38,24 @@ spring:
           uri: lb://soumission-service
           predicates:
             - Path=/api/soumissions/**
+        - id: execution-service-health
+          uri: lb://EXECUTION-SERVICE
+          predicates:
+            - Path=/api/executions/health
+            - Method=GET
+          filters:
+            - SetPath=/health
         - id: execution-service
-          uri: lb://execution-service
+          uri: lb://EXECUTION-SERVICE
           predicates:
             - Path=/api/executions/**
+        - id: execution-service-openapi
+          uri: lb://EXECUTION-SERVICE
+          predicates:
+            - Path=/execution-service/openapi.json
+            - Method=GET
+          filters:
+            - SetPath=/openapi.json
         - id: classement-service
           uri: lb://classement-service
           predicates:
@@ -84,10 +98,8 @@ springdoc:
     path: /swagger-ui.html
     disable-swagger-default-url: true
     urls:
-      - name: User Service
-        url: /user-service/v3/api-docs
-      - name: Hackathon Service
-        url: /hackathon-service/v3/api-docs
+      - name: Execution Service (MS5)
+        url: /execution-service/openapi.json
 
 management:
   endpoints:

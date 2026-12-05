@@ -177,7 +177,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/probleme_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-    ports: ["8083:8083"]
+    ports: ["8086:8083"]
     depends_on:
       postgres: { condition: service_healthy }
       config-server: { condition: service_started }
@@ -195,6 +195,7 @@ services:
       mongo: { condition: service_started }
       config-server: { condition: service_started }
 
+  
   execution-service:
     build: ../backend/ms5-execution
     container_name: execution-service
@@ -202,17 +203,19 @@ services:
     restart: unless-stopped
     environment:
       EUREKA_SERVER: http://eureka-server:8761/eureka/
-      CONFIG_SERVER_URL: http://config-server:8888
-      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/execution_db
-      EXECUTION_RUNNER_IMAGE: challengehub-ms5-runner:local
+      CONFIG_SERVER: http://config-server:8888
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    ports: ["8085:8085"]
+    ports:
+      - "8085:8085"
     depends_on:
-      mysql: { condition: service_healthy }
-      config-server: { condition: service_started }
-      execution-runner: { condition: service_completed_successfully }
-    networks: [challengehub]
+      mysql:
+        condition: service_healthy
+      config-server:
+        condition: service_started
+    networks:
+      - challengehub
+
 
   execution-runner:
     image: challengehub-ms5-runner:local
