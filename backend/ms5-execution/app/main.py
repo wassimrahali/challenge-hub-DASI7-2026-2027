@@ -59,6 +59,30 @@ app = FastAPI(
         "pourcentage de réussite. Service interne de ChallengeHub."
     ),
     version="0.1.0",
+    openapi_tags=[
+        {
+            "name": "Évaluation MS5 seule",
+            "description": (
+                "Évaluation locale : le code et les cas de test sont fournis dans la requête. "
+                "MS5 exécute et calcule le score sans appeler MS3, MS4 ou MS6."
+            ),
+        },
+        {
+            "name": "Évaluation MS5 avec microservices",
+            "description": (
+                "Flux intégré : MS5 récupère la soumission depuis MS4, les tests depuis MS3, "
+                "puis envoie le statut à MS4 et le score à MS6."
+            ),
+        },
+        {
+            "name": "Résultats et historique",
+            "description": "Consultation et filtrage des résultats d'exécution enregistrés dans MySQL.",
+        },
+        {
+            "name": "Supervision",
+            "description": "État de la base MySQL et test des runners Python/Java.",
+        },
+    ],
     lifespan=lifespan,
 )
 register_error_handlers(app)

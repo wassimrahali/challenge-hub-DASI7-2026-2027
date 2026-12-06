@@ -1,23 +1,19 @@
 """Orchestration du flux d'exécution d'une soumission."""
-import asyncio
 import logging
-import time
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.container import Container
 from app.core.errors import AppError, ConflictError
-from app.executor.base import ExecutionLimits, TestCase
 from app.models import Execution, ResultatTest, StatutExecution
 from app.repositories.execution_repository import ExecutionRepository
 from app.schemas.external import (
-    CasDeTestDTO,
     ScorePayload,
     SoumissionDTO,
     StatutSoumission,
 )
-from app.services.scoring import calculer_pourcentage, determiner_verdict
+from app.services.evaluator import CodeEvaluationService
 
 logger = logging.getLogger(__name__)
 
@@ -89,9 +85,9 @@ class ExecutionService:
             if not tests:
                 raise AppError(f"Aucun test pour le problème {soumission.probleme_id}")
 
-            started = time.perf_counter()
-            runs = await asyncio.to_thread(self._run_all, soumission, tests)
-            duree_ms = int((time.perf_counter() - started) * 1000)
+            evaluation = await CodeEvaluationService(
+                self.c.settings, self.c.executor
+            ).evaluate(code=soumission.code, langage=soumission.langage, tests=tests)
 
             resultats = [
                 ResultatTest(
@@ -102,14 +98,14 @@ class ExecutionService:
                     temps_ms=run.temps_ms,
                     sortie_tronquee=run.sortie,
                 )
-                for test, run in runs
+                for test, run in evaluation.results
             ]
             self.repo.save_results(
                 execution,
                 resultats=resultats,
-                verdict=determiner_verdict(r.statut for r in resultats),
-                pourcentage=calculer_pourcentage((r.poids, r.statut) for r in resultats),
-                duree_ms=duree_ms,
+                verdict=evaluation.verdict,
+                pourcentage=evaluation.pourcentage,
+                duree_ms=evaluation.duree_ms,
             )
             self.session.commit()
         except Exception as exc:  # noqa: BLE001 - toute panne marque l'exécution en ERREUR
@@ -123,26 +119,6 @@ class ExecutionService:
 
         await self._notify_ms4(soumission_id, StatutSoumission.EXECUTEE)
         await self.push_score(execution)
-
-    def _run_all(
-        self, soumission: SoumissionDTO, tests: list[CasDeTestDTO]
-    ) -> list[tuple[CasDeTestDTO, "TestRunResult"]]:  # noqa: F821
-        s = self.c.settings
-        results = []
-        for test in tests:
-            limits = ExecutionLimits(
-                time_limit_ms=test.temps_limite_ms or s.default_time_limit_ms,
-                memory_limit_mb=test.memoire_limite_mb or s.default_memory_limit_mb,
-                max_output_chars=s.max_output_chars,
-            )
-            run = self.c.executor.run_test(
-                code=soumission.code,
-                langage=soumission.langage,
-                test_case=TestCase(id=test.id, input=test.input, expected_output=test.output),
-                limits=limits,
-            )
-            results.append((test, run))
-        return results
 
     # ------------------------------------------------------------------
     # Notifications sortantes

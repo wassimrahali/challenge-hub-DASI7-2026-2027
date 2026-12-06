@@ -203,7 +203,8 @@ services:
     restart: unless-stopped
     environment:
       EUREKA_SERVER: http://eureka-server:8761/eureka/
-      CONFIG_SERVER: http://config-server:8888
+      CONFIG_SERVER_URL: http://config-server:8888
+      DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/execution_db
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     ports:

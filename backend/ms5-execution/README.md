@@ -48,7 +48,28 @@ uvicorn app.main:app --host 0.0.0.0 --port 8085 --reload
 - Santé : http://localhost:8085/health
 - Via la Gateway : http://localhost:8080/api/executions/health
 - Test fonctionnel (DB + runners Python et Java) : http://localhost:8080/api/executions/test
+- Évaluation locale sans MS3/MS4/MS6 : `POST http://localhost:8085/api/executions/evaluate`
+- Historique filtrable et paginé : `GET http://localhost:8085/api/executions`
+- Détail : `GET http://localhost:8085/api/executions/{soumissionId}`
+- Meilleures exécutions par problème : `GET http://localhost:8085/api/executions/meilleures?problemeId=...`
 - Swagger Gateway : http://localhost:8080/swagger-ui.html (Execution Service / MS5)
+
+Pour évaluer le moteur avant de démarrer les autres microservices, envoyer du code et ses tests directement :
+
+```bash
+curl -X POST http://localhost:8085/api/executions/evaluate \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "langage": "PYTHON",
+    "code": "n = int(input()); print(n * 2)",
+    "tests": [
+      {"id": "test-1", "input": "4", "output": "8", "poids": 1},
+      {"id": "test-2", "input": "0", "output": "0", "poids": 1}
+    ]
+  }'
+```
+
+Cette route renvoie le verdict global, le pourcentage, la durée et le statut/sortie de chaque cas. Elle utilise les mêmes runners Python/Java et limites que le flux normal, mais ne crée pas d'exécution en base et ne notifie aucun autre service.
 
 ## Configuration
 

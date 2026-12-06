@@ -5,6 +5,7 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import StatutExecution, StatutTest, Verdict
+from app.schemas.external import Langage
 
 
 class ExecutionRequest(BaseModel):
@@ -51,6 +52,48 @@ class ExecutionOut(BaseModel):
     score_transmis: bool = Field(alias="scoreTransmis")
     message_erreur: str | None = Field(default=None, alias="messageErreur")
     resultats: list[ResultatTestOut] = []
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class EvaluationTestCase(BaseModel):
+    """Cas de test fourni directement pour une évaluation locale de MS5."""
+
+    id: str = Field(min_length=1, max_length=64)
+    input: str = Field(default="", max_length=20_000)
+    output: str = Field(max_length=20_000)
+    poids: int = Field(default=1, ge=1, le=1_000)
+    temps_limite_ms: int | None = Field(default=None, alias="tempsLimiteMs", ge=50, le=15_000)
+    memoire_limite_mb: int | None = Field(default=None, alias="memoireLimiteMb", ge=64, le=512)
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class EvaluationRequest(BaseModel):
+    """Code et tests inline, sans dépendre de MS3 ou MS4."""
+
+    code: str = Field(min_length=1, max_length=100_000)
+    langage: Langage
+    tests: list[EvaluationTestCase] = Field(min_length=1, max_length=100)
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class EvaluationTestResult(BaseModel):
+    cas_de_test_id: str = Field(alias="casDeTestId")
+    statut: StatutTest
+    poids: int
+    temps_ms: int = Field(alias="tempsMs")
+    sortie: str | None = None
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class EvaluationOut(BaseModel):
+    verdict: Verdict
+    pourcentage: Decimal
+    duree_ms: int = Field(alias="dureeMs")
+    resultats: list[EvaluationTestResult]
 
     model_config = ConfigDict(populate_by_name=True)
 

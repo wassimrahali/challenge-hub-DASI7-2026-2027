@@ -21,6 +21,29 @@ class ExecutionRepository:
         )
         return self.session.execute(stmt).scalar_one_or_none()
 
+    def list_executions(
+        self,
+        *,
+        probleme_id: str | None = None,
+        equipe_id: str | None = None,
+        statut: StatutExecution | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[Execution]:
+        stmt = select(Execution).options(selectinload(Execution.resultats))
+        if probleme_id is not None:
+            stmt = stmt.where(Execution.probleme_id == probleme_id)
+        if equipe_id is not None:
+            stmt = stmt.where(Execution.equipe_id == equipe_id)
+        if statut is not None:
+            stmt = stmt.where(Execution.statut == statut)
+        stmt = (
+            stmt.order_by(Execution.cree_le.desc(), Execution.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(self.session.execute(stmt).scalars())
+
     def list_best_by_problem(self, probleme_id: str) -> list[Execution]:
         """Retourne la meilleure exécution terminée de chaque équipe pour un problème."""
         stmt = (
