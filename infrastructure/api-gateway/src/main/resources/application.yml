@@ -98,7 +98,16 @@ springdoc:
     path: /swagger-ui.html
     disable-swagger-default-url: true
     urls:
-      - name: Execution Service (MS5)
+      - name: MS1 - User Service
+        url: /user-service/v3/api-docs
+
+      - name: MS2 - Hackathon Service
+        url: /hackathon-service/v3/api-docs
+
+      - name: MS3 - Probleme Service
+        url: /probleme-service/v3/api-docs
+
+      - name: MS5 - Execution Service
         url: /execution-service/openapi.json
 
 management:

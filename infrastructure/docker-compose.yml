@@ -142,6 +142,7 @@ services:
     profiles: ["services"]
     environment:
       <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: user-service
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/user_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -203,6 +204,7 @@ services:
     restart: unless-stopped
     environment:
       EUREKA_SERVER: http://eureka-server:8761/eureka/
+      INSTANCE_HOST: execution-service
       CONFIG_SERVER_URL: http://config-server:8888
       DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/execution_db
     volumes:
