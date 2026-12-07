@@ -77,6 +77,8 @@ Chaque service documente son API : `springdoc-openapi` (Swagger UI sur `/swagger
 | `GET /api/recrutements/candidats?hackathonId=&top=` | Candidats filtrés (top N, ou `problemeResolu=`) | 200, 403 |
 | `POST /api/recrutements` | Présélectionner un candidat et envoyer l'email | 201, 403, 409 |
 
+Pour MS7, `top` limite le nombre de candidats visibles retournés, triés par rang puis score. `problemeResolu=true` conserve les portfolios dont la participation indique au moins un problème résolu ; `false` ceux sans problème résolu.
+
 ### Précisions sur les codes d'erreur
 
 - `POST /api/recrutements` → **403** si le candidat n'a pas rendu son portfolio visible ; **409** s'il est déjà présélectionné pour ce hackathon.
