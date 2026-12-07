@@ -59,6 +59,12 @@ spring:
           uri: lb://talent-service
           predicates:
             - Path=/api/portfolios/**,/api/recrutements/**
+        - id: talent-service-openapi
+          uri: lb://talent-service
+          predicates:
+            - Path=/talent-service/v3/api-docs,/talent-service/v3/api-docs/**
+          filters:
+            - RewritePath=/talent-service/(?<segment>.*), /$\{segment}
 
 springdoc:
   swagger-ui:
@@ -67,3 +73,5 @@ springdoc:
     urls:
       - name: Execution Service (MS5)
         url: /execution-service/openapi.json
+      - name: Talent Service (MS7)
+        url: /talent-service/v3/api-docs

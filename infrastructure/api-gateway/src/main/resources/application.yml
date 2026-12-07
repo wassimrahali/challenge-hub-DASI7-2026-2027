@@ -1,43 +1,59 @@
+
 spring:
   application:
     name: api-gateway
+
   config:
     import: optional:configserver:http://localhost:8888
+
   cloud:
     gateway:
       discovery:
         locator:
           enabled: true
           lower-case-service-id: true
+
       routes:
+
+        # USER SERVICE
         - id: user-service
           uri: lb://user-service
           predicates:
             - Path=/api/utilisateurs/**,/api/entreprises/**
+
         - id: user-service-openapi
           uri: lb://user-service
           predicates:
             - Path=/user-service/v3/api-docs,/user-service/v3/api-docs/**
           filters:
-            - RewritePath=/user-service/(?<segment>.*), /$\{segment}
+            - RewritePath=/user-service/(?<segment>.*), /${segment}
+
+        # HACKATHON SERVICE
         - id: hackathon-service
           uri: lb://hackathon-service
           predicates:
             - Path=/api/hackathons/**,/api/equipes/**,/api/inscriptions/**
+
         - id: hackathon-service-openapi
           uri: lb://hackathon-service
           predicates:
             - Path=/hackathon-service/v3/api-docs,/hackathon-service/v3/api-docs/**
           filters:
-            - RewritePath=/hackathon-service/(?<segment>.*), /$\{segment}
+            - RewritePath=/hackathon-service/(?<segment>.*), /${segment}
+
+        # PROBLEME SERVICE
         - id: probleme-service
           uri: lb://probleme-service
           predicates:
             - Path=/api/problemes/**
+
+        # SOUMISSION SERVICE
         - id: soumission-service
           uri: lb://soumission-service
           predicates:
             - Path=/api/soumissions/**
+
+        # EXECUTION SERVICE HEALTH
         - id: execution-service-health
           uri: lb://EXECUTION-SERVICE
           predicates:
@@ -45,10 +61,13 @@ spring:
             - Method=GET
           filters:
             - SetPath=/health
+
+        # EXECUTION SERVICE
         - id: execution-service
           uri: lb://EXECUTION-SERVICE
           predicates:
             - Path=/api/executions/**
+
         - id: execution-service-openapi
           uri: lb://EXECUTION-SERVICE
           predicates:
@@ -56,14 +75,28 @@ spring:
             - Method=GET
           filters:
             - SetPath=/openapi.json
+
+        # CLASSEMENT SERVICE
         - id: classement-service
           uri: lb://classement-service
           predicates:
             - Path=/api/classements/**
+
+        # TALENT SERVICE
         - id: talent-service
           uri: lb://talent-service
           predicates:
             - Path=/api/portfolios/**,/api/recrutements/**
+
+        # TALENT SERVICE OPENAPI - NEW
+        - id: talent-service-openapi
+          uri: lb://talent-service
+          predicates:
+            - Path=/talent-service/v3/api-docs,/talent-service/v3/api-docs/**
+          filters:
+            - RewritePath=/talent-service/(?<segment>.*), /$\{segment}
+
+      # CORS CONFIGURATION
       globalcors:
         cors-configurations:
           '[/**]':
@@ -72,12 +105,15 @@ spring:
             allowedMethods:
               - GET
               - POST
+              - PATCH
               - PUT
               - DELETE
               - OPTIONS
             allowedHeaders:
               - "*"
             allowCredentials: true
+
+  # SECURITY JWT
   security:
     oauth2:
       resourceserver:
@@ -85,14 +121,17 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/challengehub}
           jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:http://localhost:8180/realms/challengehub/protocol/openid-connect/certs}
 
+# SERVER
 server:
   port: 8080
 
+# EUREKA
 eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
 
+# SWAGGER UI
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
@@ -101,6 +140,10 @@ springdoc:
       - name: Execution Service (MS5)
         url: /execution-service/openapi.json
 
+      - name: Talent Service (MS7)
+        url: /talent-service/v3/api-docs
+
+# ACTUATOR
 management:
   endpoints:
     web:
