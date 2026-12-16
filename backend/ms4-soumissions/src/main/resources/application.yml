@@ -1,0 +1,91 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: soumission-service
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+  data:
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/soumission_db}
+      auto-index-creation: true
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/challengehub}
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 2000
+            readTimeout: 3000
+          hackathon-service:
+            connectTimeout: 2000
+            readTimeout: 3000
+          probleme-service:
+            connectTimeout: 2000
+            readTimeout: 3000
+          execution-service:
+            connectTimeout: 2000
+            readTimeout: 5000
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: ${EUREKA_INSTANCE_PREFER_IP_ADDRESS:true}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      hackathonService:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+      problemeService:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+      executionService:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+
+soumission:
+  execution:
+    mode: ${SOUMISSION_EXECUTION_MODE:rest}
+  retry:
+    fixed-delay: ${SOUMISSION_RETRY_DELAY:60000}
+    minimum-age: ${SOUMISSION_RETRY_MINIMUM_AGE:60}
+  rabbitmq:
+    exchange: ${SOUMISSION_RABBITMQ_EXCHANGE:soumission.exchange}
+    queue: ${SOUMISSION_RABBITMQ_QUEUE:execution.queue}
+    routing-key: ${SOUMISSION_RABBITMQ_ROUTING_KEY:soumission.execute}
+  internal-token: ${SOUMISSION_INTERNAL_TOKEN:}
