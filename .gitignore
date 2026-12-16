@@ -78,3 +78,10 @@ reports/
 secrets/
 *.pem
 *.key
+
+# IntelliJ
+*.iml
+.idea/
+
+# Maven
+target/
