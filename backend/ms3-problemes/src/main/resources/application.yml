@@ -8,10 +8,32 @@ spring:
   config:
     import: optional:configserver:http://localhost:8888
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          hackathon-service:
+            connect-timeout: 1500
+            read-timeout: 2500
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/challengehub}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/challengehub/protocol/openid-connect/certs}
+
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    connection-timeout: 2s
+    template:
+      mandatory: true
+
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: update
-    show-sql: true
 
 eureka:
   client:
@@ -30,3 +52,6 @@ management:
     web:
       exposure:
         include: health,info
+challengehub:
+  outbox:
+    retry-delay-ms: ${MS3_RETRY_DELAY_MS:5000}

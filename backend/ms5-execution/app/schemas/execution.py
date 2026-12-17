@@ -18,6 +18,10 @@ class ExecutionRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class ExecutionUpdate(BaseModel):
+    note: str | None = Field(max_length=500)
+
+
 class ExecutionAccepted(BaseModel):
     """Réponse 202 : le traitement continue en arrière-plan."""
 
@@ -51,6 +55,7 @@ class ExecutionOut(BaseModel):
     executee_le: datetime | None = Field(default=None, alias="executeeLe")
     score_transmis: bool = Field(alias="scoreTransmis")
     message_erreur: str | None = Field(default=None, alias="messageErreur")
+    note: str | None = None
     resultats: list[ResultatTestOut] = []
 
     model_config = ConfigDict(populate_by_name=True)
@@ -69,14 +74,19 @@ class EvaluationTestCase(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
-class EvaluationRequest(BaseModel):
-    """Code et tests inline, sans dépendre de MS3 ou MS4."""
+class ProblemEvaluationRequest(BaseModel):
+    """Code à évaluer avec les cas de test récupérés depuis MS3."""
 
     code: str = Field(min_length=1, max_length=100_000)
     langage: Langage
-    tests: list[EvaluationTestCase] = Field(min_length=1, max_length=100)
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+class EvaluationRequest(ProblemEvaluationRequest):
+    """Code et tests inline, sans dépendre de MS3 ou MS4."""
+
+    tests: list[EvaluationTestCase] = Field(min_length=1, max_length=100)
 
 
 class EvaluationTestResult(BaseModel):
@@ -89,13 +99,20 @@ class EvaluationTestResult(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
-class EvaluationOut(BaseModel):
+class EvaluationSummaryOut(BaseModel):
     verdict: Verdict
     pourcentage: Decimal
     duree_ms: int = Field(alias="dureeMs")
-    resultats: list[EvaluationTestResult]
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+class EvaluationOut(EvaluationSummaryOut):
+    resultats: list[EvaluationTestResult]
+
+
+class ProblemEvaluationOut(EvaluationSummaryOut):
+    resultats: list[ResultatTestOut]
 
 
 def to_execution_out(execution) -> ExecutionOut:
@@ -120,5 +137,6 @@ def to_execution_out(execution) -> ExecutionOut:
         executeeLe=execution.executee_le,
         scoreTransmis=execution.score_transmis,
         messageErreur=execution.message_erreur,
+        note=execution.note,
         resultats=resultats,
     )

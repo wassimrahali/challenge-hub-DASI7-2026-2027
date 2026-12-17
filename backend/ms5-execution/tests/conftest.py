@@ -1,9 +1,13 @@
 import os
 
-# Avant tout import de l'application : pas d'Eureka, pas de planificateur, pas de Config Server.
+# Isoler les tests avant tout import de l’application, même depuis Docker Compose.
 os.environ["EUREKA_ENABLED"] = "false"
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["CONFIG_SERVER_URL"] = ""
+os.environ["RABBITMQ_URL"] = ""
+os.environ["KEYCLOAK_ISSUER"] = ""
+os.environ["FEIGN_URL"] = ""
+os.environ["DATABASE_URL"] = "sqlite://"
 
 import pytest
 from fastapi.testclient import TestClient

@@ -51,6 +51,8 @@ class Execution(Base):
         Numeric(5, 2), nullable=False, default=Decimal("0"), server_default="0"
     )
     duree_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    supprimee_le: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     message_erreur: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     score_transmis: Mapped[bool] = mapped_column(

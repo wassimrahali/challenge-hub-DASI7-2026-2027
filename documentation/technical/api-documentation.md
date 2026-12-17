@@ -36,10 +36,12 @@ Chaque service documente son API : `springdoc-openapi` (Swagger UI sur `/swagger
 
 | Méthode et URI | Rôle | Codes |
 | :--- | :--- | :--- |
-| `POST /api/problemes` | Créer un problème | 201, 400, 403 |
-| `POST /api/problemes/{id}/tests` | Ajouter un test (input, output, poids) | 201, 400 |
-| `GET /api/problemes/{id}` | Énoncé, sans les tests cachés | 200, 404 |
-| `GET /api/problemes/{id}/tests` | Tous les tests (interne, MS5) | 200, 404 |
+| `POST /api/problemes` | Créer un problème après validation auprès de MS2 | 201, 400, 401, 403, 404, 503 |
+| `GET /api/problemes/{id}` | Lire l’énoncé | 200, 404 |
+| `PUT /api/problemes/{id}`, `DELETE /api/problemes/{id}` | Modifier ou supprimer un problème | 200, 204, 401, 403, 404, 503 |
+| `POST /api/problemes/{id}/cas-tests` | Ajouter un cas de test avec poids | 201, 400, 401, 403, 404 |
+| `GET /api/problemes/{id}/exemples` | Lire les cas visibles | 200, 404 |
+| `GET /api/problemes/{id}/cas-tests` | Lire tous les cas, pour MS5 ou un gestionnaire autorisé | 200, 401, 403, 404 |
 
 ### MS4 — Soumissions
 

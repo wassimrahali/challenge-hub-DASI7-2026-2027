@@ -40,6 +40,17 @@ class Settings(BaseSettings):
     eureka_server: str = "http://localhost:8761/eureka/"
     instance_host: str = ""
 
+    discover_dependencies: bool = False
+    feign_url: str = ""
+    feign_internal_token: str = ""
+    ms3_access_token: str = ""
+
+    rabbitmq_url: str = ""
+
+    keycloak_issuer: str = ""
+    keycloak_jwks_url: str = ""
+    keycloak_audience: str = "execution-service"
+
     # Services appelés
     ms3_url: str = "http://localhost:8083"
     ms4_url: str = "http://localhost:8084"

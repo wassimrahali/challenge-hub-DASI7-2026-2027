@@ -6,7 +6,7 @@ Les noms de champs JSON sont ceux supposés dans documentation/technical/api-doc
 import enum
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 
 class Langage(str, enum.Enum):
@@ -27,6 +27,7 @@ class SoumissionDTO(_External):
     """GET MS4 /api/soumissions/{id}"""
 
     id: str
+    participant_keycloak_id: str | None = Field(default=None, alias="participantKeycloakId")
     code: str
     langage: Langage
     probleme_id: str = Field(alias="problemeId")
@@ -38,12 +39,18 @@ class CasDeTestDTO(_External):
     """Élément de GET MS3 /api/problemes/{id}/tests"""
 
     id: str
-    input: str = ""
-    output: str = ""
+    input: str = Field(default="", validation_alias=AliasChoices("input", "entree"))
+    output: str = Field(default="", validation_alias=AliasChoices("output", "sortieAttendue"))
     poids: int = 1
     visible: bool = True
     temps_limite_ms: int | None = Field(default=None, alias="tempsLimiteMs")
     memoire_limite_mb: int | None = Field(default=None, alias="memoireLimiteMb")
+
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def normalize_id(cls, value):
+        return str(value) if isinstance(value, int) else value
 
 
 class StatutUpdate(BaseModel):

@@ -13,11 +13,29 @@ class ExecutionRepository:
         self.session = session
 
     # --- lecture -----------------------------------------------------------
-    def get_by_soumission(self, soumission_id: str) -> Execution | None:
+    def get_by_soumission(
+        self, soumission_id: str, *, include_deleted: bool = False, lock: bool = False
+    ) -> Execution | None:
         stmt = (
             select(Execution)
             .where(Execution.soumission_id == soumission_id)
             .options(selectinload(Execution.resultats))
+        )
+        if not include_deleted:
+            stmt = stmt.where(Execution.supprimee_le.is_(None))
+        if lock:
+            stmt = stmt.with_for_update()
+        return self.session.execute(stmt).scalar_one_or_none()
+
+    def lock_pending(self, soumission_id: str) -> Execution | None:
+        stmt = (
+            select(Execution)
+            .where(
+                Execution.soumission_id == soumission_id,
+                Execution.supprimee_le.is_(None),
+                Execution.statut == StatutExecution.EN_ATTENTE,
+            )
+            .with_for_update(skip_locked=True)
         )
         return self.session.execute(stmt).scalar_one_or_none()
 
@@ -30,7 +48,11 @@ class ExecutionRepository:
         limit: int = 50,
         offset: int = 0,
     ) -> list[Execution]:
-        stmt = select(Execution).options(selectinload(Execution.resultats))
+        stmt = (
+            select(Execution)
+            .where(Execution.supprimee_le.is_(None))
+            .options(selectinload(Execution.resultats))
+        )
         if probleme_id is not None:
             stmt = stmt.where(Execution.probleme_id == probleme_id)
         if equipe_id is not None:
@@ -50,6 +72,7 @@ class ExecutionRepository:
             select(Execution)
             .where(
                 Execution.probleme_id == probleme_id,
+                Execution.supprimee_le.is_(None),
                 Execution.statut == StatutExecution.TERMINEE,
             )
             .options(selectinload(Execution.resultats))
@@ -74,6 +97,7 @@ class ExecutionRepository:
             .where(
                 Execution.statut == StatutExecution.TERMINEE,
                 Execution.score_transmis.is_(False),
+                Execution.supprimee_le.is_(None),
             )
             .order_by(Execution.id)
             .limit(limit)
@@ -111,6 +135,12 @@ class ExecutionRepository:
         execution.tentatives_score = 0
         execution.executee_le = None
         self.session.flush()
+
+    def update_note(self, execution: Execution, note: str | None) -> None:
+        execution.note = note
+
+    def archive(self, execution: Execution) -> None:
+        execution.supprimee_le = utcnow()
 
     def mark_running(self, execution: Execution) -> None:
         execution.statut = StatutExecution.EN_COURS
