@@ -15,6 +15,7 @@ public class SecurityAccessService {
         if (!(authentication != null && authentication.getPrincipal() instanceof Jwt jwt)) {
             return Optional.empty();
         }
+
         Map<String, Object> claims = jwt.getClaims();
         for (String claim : new String[]{"userId", "user_id", "id"}) {
             Object value = claims.get(claim);
@@ -34,6 +35,13 @@ public class SecurityAccessService {
         } catch (NumberFormatException | NullPointerException ignored) {
             return Optional.empty();
         }
+    }
+
+    public Optional<String> keycloakId(Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
+            return Optional.ofNullable(jwt.getSubject());
+        }
+        return Optional.empty();
     }
 
     public boolean hasRole(Authentication authentication, String role) {

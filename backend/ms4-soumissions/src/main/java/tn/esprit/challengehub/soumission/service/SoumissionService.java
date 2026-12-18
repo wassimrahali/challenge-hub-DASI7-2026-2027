@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.amqp.core.MessageDeliveryMode;
+import org.springframework.amqp.core.MessageProperties;
 import tn.esprit.challengehub.soumission.client.ExecutionClient;
 import tn.esprit.challengehub.soumission.client.HackathonClient;
 import tn.esprit.challengehub.soumission.client.ProblemeClient;
@@ -106,22 +108,24 @@ public class SoumissionService {
         Soumission soumission = new Soumission(null, request.hackathonId(), request.problemeId(),
                 request.equipeId(), userId, request.langage(), request.code(),
                 LocalDateTime.now(), StatutSoumission.EN_ATTENTE);
+        soumission.setParticipantKeycloakId(accessService.keycloakId(authentication).orElse(null));
         Soumission saved = repository.save(soumission);
         dispatch(saved);
         return saved;
     }
 
-    public SoumissionResponse getById(String id, Authentication authentication) {
+    public SoumissionResponse getById(String id, Authentication authentication, String internalToken) {
         Soumission soumission = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
+        boolean serviceCredential = hasServiceRole(authentication) || matchesInternalToken(internalToken);
         Long userId = accessService.userId(authentication).orElse(null);
         boolean author = userId != null && userId.equals(soumission.getUserId());
-        boolean teamMember = !author && userId != null
+        boolean teamMember = !serviceCredential && !author && userId != null
                 && isTeamMember(remoteServices.getInscriptions(soumission.getEquipeId()), userId);
-        boolean organizer = !author && !teamMember
+        boolean organizer = !serviceCredential && !author && !teamMember
                 && accessService.hasRole(authentication, "ORGANISATEUR")
                 && isOrganizerOf(authentication, soumission.getHackathonId());
-        if (!author && !teamMember && !organizer) {
+        if (!serviceCredential && !author && !teamMember && !organizer) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
         return SoumissionResponse.from(soumission);
@@ -170,8 +174,9 @@ public class SoumissionService {
         return solutions;
     }
 
-    public void updateStatus(String id, StatutSoumission statut, String suppliedToken) {
-        if (!matchesInternalToken(suppliedToken)) {
+    public void updateStatus(String id, StatutSoumission statut, String suppliedToken,
+                             Authentication authentication) {
+        if (!matchesInternalToken(suppliedToken) && !hasServiceRole(authentication)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid internal service token");
         }
         Soumission soumission = repository.findById(id)
@@ -195,7 +200,11 @@ public class SoumissionService {
         String soumissionId = soumission.getId();
         try {
             if ("rabbitmq".equalsIgnoreCase(executionMode)) {
-                rabbitTemplate.convertAndSend(exchange, routingKey, new ExecutionTrigger(soumissionId));
+                rabbitTemplate.convertAndSend(exchange, routingKey, new ExecutionTrigger(soumissionId), message -> {
+                    message.getMessageProperties().setContentType(MessageProperties.CONTENT_TYPE_JSON);
+                    message.getMessageProperties().setDeliveryMode(MessageDeliveryMode.PERSISTENT);
+                    return message;
+                });
             } else if ("rest".equalsIgnoreCase(executionMode)) {
                 remoteServices.dispatchToExecution(soumissionId);
             } else {
@@ -285,5 +294,9 @@ public class SoumissionService {
         }
         return MessageDigest.isEqual(internalToken.getBytes(StandardCharsets.UTF_8),
                 suppliedToken.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private boolean hasServiceRole(Authentication authentication) {
+        return accessService.hasRole(authentication, "MS4") || accessService.hasRole(authentication, "ADMIN");
     }
 }
