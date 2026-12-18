@@ -3,6 +3,7 @@ from app.schemas.external import SoumissionDTO, StatutSoumission, StatutUpdate
 
 
 class SoumissionsClient(BaseClient):
+    discovery_name = "soumission-service"
     service_name = "MS4 Soumissions"
 
     async def get_soumission(self, soumission_id: str) -> SoumissionDTO:

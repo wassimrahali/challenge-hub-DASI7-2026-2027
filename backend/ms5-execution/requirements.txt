@@ -10,6 +10,8 @@ httpx>=0.27,<1.0
 tenacity>=8.2,<10.0
 py-eureka-client>=0.11.10,<0.12
 APScheduler>=3.10,<4.0
+aio-pika>=9.4,<10.0
+PyJWT[crypto]>=2.13,<3.0
 
 # Tests
 pytest>=8.0,<9.0

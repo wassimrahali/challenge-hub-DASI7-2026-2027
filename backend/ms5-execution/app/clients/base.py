@@ -1,7 +1,9 @@
 """Client HTTP commun : timeouts, retries avec backoff exponentiel (tenacity)."""
 import logging
+from random import choice
 
 import httpx
+from py_eureka_client.eureka_client import get_client
 from tenacity import (
     AsyncRetrying,
     RetryError,
@@ -23,11 +25,16 @@ class _Retryable(Exception):
 
 class BaseClient:
     service_name = "service"
+    discovery_name = ""
 
     def __init__(self, base_url: str, settings: Settings) -> None:
         self._settings = settings
+        headers = {}
+        if settings.feign_url and settings.feign_internal_token:
+            headers["X-MS5-Internal-Token"] = settings.feign_internal_token
         self._http = httpx.AsyncClient(
-            base_url=base_url.rstrip("/"),
+            base_url=(settings.feign_url or base_url).rstrip("/"),
+            headers=headers,
             timeout=httpx.Timeout(settings.http_timeout_s),
         )
 
@@ -44,7 +51,20 @@ class BaseClient:
 
         async def attempt() -> httpx.Response:
             try:
-                response = await self._http.request(method, url, **kwargs)
+                target = url
+                if (
+                    not self._settings.feign_url
+                    and self._settings.discover_dependencies
+                    and self.discovery_name
+                ):
+                    client = get_client()
+                    app = client.applications.get_application(self.discovery_name) if client else None
+                    instances = app.up_instances if app else []
+                    endpoints = [node.homePageUrl for node in instances if node.homePageUrl]
+                    if not endpoints:
+                        raise _Retryable(f"Aucune instance Eureka UP pour {self.discovery_name}")
+                    target = choice(endpoints).rstrip("/") + url
+                response = await self._http.request(method, target, **kwargs)
             except (httpx.TransportError, httpx.TimeoutException) as exc:
                 raise _Retryable(f"{type(exc).__name__}: {exc}") from exc
             if response.status_code >= 500:

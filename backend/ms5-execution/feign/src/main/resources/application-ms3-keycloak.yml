@@ -1,0 +1,13 @@
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          problemes:
+            provider: challengehub
+            client-id: ${MS5_MS3_CLIENT_ID:execution-feign}
+            client-secret: ${MS5_MS3_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          challengehub:
+            token-uri: ${MS5_MS3_TOKEN_URI:http://keycloak:8080/realms/challengehub/protocol/openid-connect/token}

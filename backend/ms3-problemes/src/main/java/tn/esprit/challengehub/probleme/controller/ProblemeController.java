@@ -1,6 +1,7 @@
 
 package tn.esprit.challengehub.probleme.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +30,7 @@ public class ProblemeController {
         return service.getById(id);
     }
 
+    @SecurityRequirement(name = "keycloak")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Probleme add(
@@ -36,6 +38,7 @@ public class ProblemeController {
         return service.add(request);
     }
 
+    @SecurityRequirement(name = "keycloak")
     @PutMapping("/{id}")
     public Probleme update(
             @PathVariable Long id,
@@ -43,6 +46,7 @@ public class ProblemeController {
         return service.update(id, request);
     }
 
+    @SecurityRequirement(name = "keycloak")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

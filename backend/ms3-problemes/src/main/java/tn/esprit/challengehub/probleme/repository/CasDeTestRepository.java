@@ -11,7 +11,9 @@ import java.util.List;
 public interface CasDeTestRepository
         extends JpaRepository<CasDeTest, Long> {
 
-    List<CasDeTest> findByProblemeId(Long problemeId);
+    List<CasDeTest> findByProblemeIdOrderByIdAsc(Long problemeId);
+
+    List<CasDeTest> findByProblemeIdAndVisibleTrueOrderByIdAsc(Long problemeId);
 
     void deleteByProblemeId(Long problemeId);
 }

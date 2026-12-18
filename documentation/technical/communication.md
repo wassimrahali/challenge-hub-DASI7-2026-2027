@@ -15,7 +15,7 @@ Chaque microservice expose une API REST. Un service qui a besoin d'une donnée d
 | MS4 → MS2 | `GET /api/hackathons/{id}`, `GET /api/inscriptions?equipeId=` | Hackathon en cours ? équipe inscrite ? | Soumission refusée (503) |
 | MS4 → MS5 | `POST /api/executions` | Lancer l'exécution (soumissionId) | Soumission gardée EN_ATTENTE, relancée plus tard |
 | MS5 → MS4 | `GET /api/soumissions/{id}`, `PATCH /api/soumissions/{id}/statut` | Lire le code et le langage ; mettre à jour le statut | Exécution reportée |
-| MS5 → MS3 | `GET /api/problemes/{id}/tests` | Tests (publics et cachés), limites, points | Exécution reportée |
+| MS5 → MS3 | `GET /api/problemes/{id}/cas-tests` | Tests visibles et cachés, poids et limites, avec un jeton MS5 | Exécution reportée |
 | MS5 → MS6 | `POST /api/classements/scores` | Pourcentage et points de l'équipe | Score « à transmettre », renvoyé plus tard |
 | MS4 → MS5 | `GET /api/executions/meilleures?problemeId=` | Meilleurs résultats, pour les meilleures solutions | Message « indisponible » |
 | MS6 → MS2 | `GET /api/hackathons/{id}` | L'utilisateur est l'organisateur (validation) | Validation refusée (503) |

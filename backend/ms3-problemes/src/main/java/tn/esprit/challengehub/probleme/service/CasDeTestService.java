@@ -1,67 +1,81 @@
-
 package tn.esprit.challengehub.probleme.service;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-
-import tn.esprit.challengehub.probleme.entity.CasDeTest;
-import tn.esprit.challengehub.probleme.entity.Probleme;
-import tn.esprit.challengehub.probleme.dto.CasDeTestRequest;
-import tn.esprit.challengehub.probleme.repository.CasDeTestRepository;
-
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import tn.esprit.challengehub.probleme.dto.CasDeTestRequest;
+import tn.esprit.challengehub.probleme.dto.CasDeTestResponse;
+import tn.esprit.challengehub.probleme.entity.CasDeTest;
+import tn.esprit.challengehub.probleme.repository.CasDeTestRepository;
 
 @Service
 @RequiredArgsConstructor
 public class CasDeTestService {
-
     private final CasDeTestRepository repository;
-    private final ProblemeService problemeService;
+    private final ProblemeService problemes;
+    private final HackathonAccess access;
 
-    // Afficher les cas de test d'un probleme
-    public List<CasDeTest> getByProbleme(Long problemeId) {
-        problemeService.getById(problemeId);
-        return repository.findByProblemeId(problemeId);
+    @Transactional(readOnly = true)
+    public List<CasDeTestResponse> getByProbleme(Long problemeId) {
+        access.verifyTestRead(problemes.getById(problemeId).getHackathonId());
+        return repository.findByProblemeIdOrderByIdAsc(problemeId).stream().map(CasDeTestResponse::from).toList();
     }
 
-    // Rechercher un cas de test
-    public CasDeTest getById(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Cas de test introuvable"));
+    @Transactional(readOnly = true)
+    public List<CasDeTestResponse> getExemples(Long problemeId) {
+        problemes.getById(problemeId);
+        return repository.findByProblemeIdAndVisibleTrueOrderByIdAsc(problemeId)
+                .stream().map(CasDeTestResponse::from).toList();
     }
 
-    // Ajouter un cas de test
-    public CasDeTest add(Long problemeId, CasDeTestRequest request) {
-
-        Probleme probleme = problemeService.getById(problemeId);
-
-        CasDeTest cas = new CasDeTest();
-        cas.setEntree(request.getEntree());
-        cas.setSortieAttendue(request.getSortieAttendue());
-        cas.setVisible(request.isVisible());
-        cas.setProbleme(probleme);
-
-        return repository.save(cas);
-    }
-
-    // Modifier un cas de test
-    public CasDeTest update(Long id, CasDeTestRequest request) {
-
+    @Transactional(readOnly = true)
+    public CasDeTestResponse read(Long id) {
         CasDeTest cas = getById(id);
+        access.verifyTestRead(cas.getProbleme().getHackathonId());
+        return CasDeTestResponse.from(cas);
+    }
 
+    @Transactional
+    public CasDeTestResponse add(Long problemeId, CasDeTestRequest request) {
+        var probleme = problemes.lockById(problemeId);
+        access.verifyWrite(probleme.getHackathonId());
+        CasDeTest cas = new CasDeTest();
+        cas.setProbleme(probleme);
+        fill(cas, request);
+        return CasDeTestResponse.from(repository.save(cas));
+    }
+
+    @Transactional
+    public CasDeTestResponse update(Long id, CasDeTestRequest request) {
+        CasDeTest cas = getById(id);
+        var probleme = problemes.lockById(cas.getProbleme().getId());
+        access.verifyWrite(probleme.getHackathonId());
+        fill(cas, request);
+        return CasDeTestResponse.from(cas);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        CasDeTest cas = getById(id);
+        var probleme = problemes.lockById(cas.getProbleme().getId());
+        access.verifyWrite(probleme.getHackathonId());
+        repository.delete(cas);
+    }
+
+    private CasDeTest getById(Long id) {
+        return repository.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Cas de test introuvable"));
+    }
+
+    private void fill(CasDeTest cas, CasDeTestRequest request) {
         cas.setEntree(request.getEntree());
         cas.setSortieAttendue(request.getSortieAttendue());
         cas.setVisible(request.isVisible());
-
-        return repository.save(cas);
-    }
-
-    // Supprimer un cas de test
-    public void delete(Long id) {
-        repository.delete(getById(id));
+        if (request.getPoids() != null) {
+            cas.setPoids(request.getPoids());
+        }
     }
 }

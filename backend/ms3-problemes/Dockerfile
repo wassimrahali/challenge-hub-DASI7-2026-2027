@@ -8,6 +8,9 @@ RUN mvn dependency:go-offline
 COPY src ./src
 RUN mvn clean package -DskipTests
 
+FROM build AS tests
+RUN mvn -B test
+
 FROM eclipse-temurin:17-jre
 
 WORKDIR /app

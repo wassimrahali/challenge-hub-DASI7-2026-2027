@@ -17,4 +17,7 @@ public class CasDeTestRequest {
     private String sortieAttendue;
 
     private boolean visible;
+
+    @Positive
+    private Integer poids;
 }

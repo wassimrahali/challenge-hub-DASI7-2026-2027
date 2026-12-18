@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.security import require_operator
 from app.db.session import get_db
 from app.executor.base import ExecutionLimits, TestCase
 from app.models.enums import StatutTest
@@ -29,7 +30,11 @@ def health(session: Session = Depends(get_db)):
     )
 
 
-@router.get("/api/executions/test", summary="Test manuel du service et des runners Python/Java")
+@router.get(
+    "/api/executions/test",
+    summary="Test manuel du service et des runners Python/Java",
+    dependencies=[Depends(require_operator)],
+)
 def test_service(request: Request, session: Session = Depends(get_db)):
     checks: dict[str, str] = {}
     details: dict[str, str] = {}

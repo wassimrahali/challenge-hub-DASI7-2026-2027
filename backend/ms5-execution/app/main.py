@@ -1,5 +1,6 @@
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
@@ -14,6 +15,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging import setup_logging
 from app.db.session import SessionLocal
 from app.executor.factory import create_executor
+from app.tasks.rabbitmq import consume
 from app.tasks.retry_scores import create_scheduler
 
 setup_logging()
@@ -39,10 +41,18 @@ async def lifespan(app: FastAPI):
         scheduler.start()
 
     registered = await eureka.register(settings)
+    consumer = asyncio.create_task(consume(container)) if settings.rabbitmq_url else None
     logger.info("%s démarré sur le port %s", settings.app_name, settings.app_port)
     try:
         yield
     finally:
+        if consumer:
+            consumer.cancel()
+            try:
+                with suppress(asyncio.CancelledError):
+                    await consumer
+            except Exception:
+                logger.exception("Consommateur RabbitMQ arrêté sur erreur")
         if scheduler:
             scheduler.shutdown(wait=False)
         if registered:

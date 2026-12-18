@@ -4,7 +4,7 @@ Service FastAPI qui exécute le code soumis (Python ou Java) contre les tests d'
 
 ## Flux
 
-1. MS4 appelle `POST /api/executions` avec `{"soumissionId": "..."}` → réponse **202** immédiate.
+1. Envoyer `{"soumissionId": "..."}` à `POST /api/executions/requests` pour demander à MS5 de publier le message RabbitMQ. Pour le flux HTTP direct, utiliser `POST /api/executions`. Dans ce dernier cas, le **202** suit la validation auprès de MS4.
 2. En arrière-plan : lecture de la soumission (MS4) et des tests (MS3), exécution, enregistrement du résultat.
 3. MS4 reçoit le statut `EXÉCUTÉE` (ou `ERREUR`), MS6 reçoit le score. Si MS6 est injoignable, `score_transmis` reste à `false` et une tâche planifiée renvoie le score.
 4. Le participant lit le résultat avec `GET /api/executions/{soumissionId}`.
@@ -30,6 +30,8 @@ mysql -u root -p -e "CREATE DATABASE execution_db CHARACTER SET utf8mb4 COLLATE 
 alembic upgrade head
 ```
 
+Compose applique les migrations de MS5 au démarrage. La migration `0002` ajoute la note et la date de suppression logique aux exécutions existantes.
+
 Construire l'image de sandbox avant le lancement local :
 
 ```bash
@@ -48,9 +50,13 @@ uvicorn app.main:app --host 0.0.0.0 --port 8085 --reload
 - Santé : http://localhost:8085/health
 - Via la Gateway : http://localhost:8080/api/executions/health
 - Test fonctionnel (DB + runners Python et Java) : http://localhost:8080/api/executions/test
+- Évaluation avec les cas réels de MS3 : `POST /api/executions/evaluate/{probleme_id}` avec uniquement `code` et `langage`. La sortie des cas cachés est masquée. Cette route fonctionne sans MS4 et MS6.
 - Évaluation locale sans MS3/MS4/MS6 : `POST http://localhost:8085/api/executions/evaluate`
 - Historique filtrable et paginé : `GET http://localhost:8085/api/executions`
 - Détail : `GET http://localhost:8085/api/executions/{soumissionId}`
+- Modification de la note : `PATCH /api/executions/{soumissionId}` avec `{"note":"Vérifiée"}`. Passer `null` pour effacer la note.
+- Suppression logique : `DELETE /api/executions/{soumissionId}`. Après un **204**, la ligne disparaît des lectures et classements de MS5. Les exécutions en erreur et celles dont le score a été transmis peuvent être supprimées. Un **409** indique qu’il faut attendre la fin du traitement ou de la transmission. Le score déjà envoyé à MS6 est conservé.
+- Publication RabbitMQ : `POST /api/executions/requests` avec `{"soumissionId":"s1"}`. Le **202** confirme la publication ; consulter ensuite le résultat par son identifiant.
 - Meilleures exécutions par problème : `GET http://localhost:8085/api/executions/meilleures?problemeId=...`
 - Swagger Gateway : http://localhost:8080/swagger-ui.html (Execution Service / MS5)
 
@@ -75,17 +81,39 @@ Cette route renvoie le verdict global, le pourcentage, la durée et le statut/so
 
 Variables d'environnement (voir `.env.example`). Priorité : environnement > `.env` > Config Server (`CONFIG_SERVER_URL`, optionnel) > valeurs par défaut. Eureka se désactive avec `EUREKA_ENABLED=false`.
 
+### OpenFeign et découverte Eureka
+
+Le profil Compose `services` lance `execution-feign`, le composant Spring de MS5. FastAPI lui transmet ses appels sortants via `FEIGN_URL`. Ses clients `@FeignClient` résolvent `probleme-service`, `soumission-service` et `classement-service` dans Eureka. Le port du composant Java reste interne au réseau Compose. Les délais et tentatives sur les erreurs transitoires restent gérés par MS5.
+
+Avec `FEIGN_URL` vide, le lancement Python seul utilise les URL `MS3_URL`, `MS4_URL` et `MS6_URL`. Dans ce mode, `DISCOVER_DEPENDENCIES=true` permet à Python de résoudre directement les services via Eureka.
+
+### Contrat RabbitMQ
+
+Le consommateur démarre quand `RABBITMQ_URL` est défini. Le profil Compose `services` fournit le broker et configure cette URL. `RABBITMQ_PASSWORD` permet de remplacer le mot de passe de développement. Utiliser une valeur compatible avec une URL AMQP.
+
+- Exchange direct durable `challengehub.submissions`.
+- Clé de routage `submission.created`, file durable `execution.requests`.
+- Corps JSON `{"soumissionId":"s1"}`. Le publisher de MS5 envoie un message persistant et attend la confirmation de RabbitMQ. Un broker indisponible entraîne un **503** sur la route de publication. Un autre service peut également publier sur cet exchange.
+- MS5 confirme le message après le traitement et ignore une nouvelle livraison déjà terminée. Après un échec, une nouvelle tentative est permise. Les messages rejetés aboutissent dans `execution.failed`, d'où ils peuvent être examinés puis republiés.
+
+### Contrôle d'accès Keycloak
+
+Pour activer la vérification JWT, définir `KEYCLOAK_ISSUER` en local ou `MS5_KEYCLOAK_ISSUER` dans Compose. Le jeton doit être signé par le realm RS256 configuré et contenir l'audience `execution-service` (via un mapper d'audience Keycloak). Les rôles du realm contrôlent l'accès. `MS4` peut déclencher une exécution par HTTP, et `ADMIN` peut appeler les routes métier. Un participant peut lire un résultat quand MS4 renvoie `participantKeycloakId` égal au `sub` de son jeton. Sans ce champ, la lecture est refusée. Les routes de santé restent publiques. En local, un issuer vide permet de tester l'API seule.
+
 ## Tests
 
+Depuis la racine du projet, utilise un conteneur de test temporaire :
+
 ```bash
-pytest
+docker compose -f infrastructure/docker-compose.yml --profile services \
+  run --rm --no-deps --build execution-service python -m pytest -q
 ```
 
-Les tests utilisent SQLite en mémoire et de faux clients MS3/MS4/MS6 : ni MySQL ni les autres services ne sont nécessaires.
+La suite utilise SQLite en mémoire et des clients simulés. Elle ne dépend pas de MySQL, de RabbitMQ, de Keycloak ni des autres services en cours d’exécution. Depuis un environnement Python local déjà configuré, `python -m pytest -q` lance la même suite.
 
 ## État
 
 - Fait : API, modèle de données, migration, clients résilients, Eureka, renvoi des scores.
 - L'exécution utilise un conteneur jetable sans réseau, en lecture seule, avec limites CPU, mémoire, processus, temps et sortie.
 - `GET /api/executions/meilleures?problemeId=` renvoie la meilleure exécution terminée par équipe, triée par score décroissant.
-- Le contrôle d'accès 403 sur `GET /api/executions/{soumissionId}` attend que MS4 expose l'identifiant du participant propriétaire dans sa réponse de soumission. Le contrat actuel expose seulement l'identifiant d'équipe.
+- Le flux connecté nécessite une soumission existante dans MS4, ses tests dans MS3 et un récepteur de scores dans MS6.

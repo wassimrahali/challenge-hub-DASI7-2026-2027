@@ -1,0 +1,18 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: execution-feign
+  cloud:
+    openfeign:
+      client:
+        decode-slash: false
+        config:
+          default:
+            connect-timeout: 1500
+            read-timeout: 3000
+eureka:
+  client:
+    register-with-eureka: false
+    service-url:
+      defaultZone: ${EUREKA_SERVER:http://localhost:8761/eureka/}

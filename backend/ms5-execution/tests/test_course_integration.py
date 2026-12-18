@@ -1,0 +1,153 @@
+import asyncio
+from types import SimpleNamespace
+
+import httpx
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from app.api import security
+from app.clients import base
+from app.clients.ms3_problemes import ProblemesClient
+from app.core.config import Settings
+from app.tasks.rabbitmq import process_message
+
+
+def test_rabbit_message_replayed_without_resending_score(env):
+    client, container = env
+    body = b'{"soumissionId":"s1"}'
+
+    asyncio.run(process_message(container, body))
+    asyncio.run(process_message(container, body))
+
+    assert client.get("/api/executions/s1").json()["statut"] == "TERMINEE"
+    assert len(container.ms6.scores) == 1
+
+
+def test_eureka_resolves_ms3_and_reads_its_test_format(monkeypatch):
+    application = SimpleNamespace(up_instances=[SimpleNamespace(homePageUrl="http://ms3:8083/")])
+
+    def get_application(name):
+        assert name == "probleme-service"
+        return application
+
+    registry = SimpleNamespace(get_application=get_application)
+    monkeypatch.setattr(base, "get_client", lambda: SimpleNamespace(applications=registry))
+
+    def respond(request):
+        assert str(request.url) == "http://ms3:8083/api/problemes/42/cas-tests"
+        return httpx.Response(200, json=[
+            {"id": 9, "entree": "4", "sortieAttendue": "8", "visible": False}
+        ])
+
+    async def read_tests():
+        client = ProblemesClient("http://unused:8083", Settings(discover_dependencies=True))
+        await client.aclose()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            client._http = http
+            return await client.get_tests("42")
+
+    test_case, = asyncio.run(read_tests())
+    assert (test_case.id, test_case.input, test_case.output, test_case.visible) == ("9", "4", "8", False)
+
+
+def test_keycloak_rejects_missing_token_wrong_audience_and_wrong_role(env, monkeypatch):
+    client, container = env
+    issuer = "http://keycloak/realms/challengehub"
+    monkeypatch.setattr(container.settings, "keycloak_issuer", issuer)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(
+        security, "signing_keys",
+        lambda _: SimpleNamespace(
+            get_signing_key_from_jwt=lambda _: SimpleNamespace(key=key.public_key())
+        ),
+    )
+
+    def headers(roles, audience="execution-service"):
+        token = jwt.encode(
+            {"sub": "user-1", "iss": issuer, "aud": audience,
+             "exp": 4102444800, "realm_access": {"roles": roles}},
+            key,
+            algorithm="RS256",
+        )
+        return {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/api/executions").status_code == 401
+    assert client.get("/api/executions", headers=headers(["ADMIN"], "wrong")).status_code == 401
+    assert client.get("/api/executions", headers=headers(["PARTICIPANT"])).status_code == 403
+    assert client.get("/api/executions", headers=headers(["ADMIN"])).status_code == 200
+
+    response = client.post("/api/executions", headers=headers(["MS4"]), json={"soumissionId": "s1"})
+    assert response.status_code == 202
+    result = "/api/executions/s1"
+    assert client.get(result, headers=headers(["PARTICIPANT"])).status_code == 403
+
+    original = container.ms4.get_soumission
+
+    async def get_owned_submission(submission_id):
+        submission = await original(submission_id)
+        return submission.model_copy(update={"participant_keycloak_id": "user-1"})
+
+    monkeypatch.setattr(container.ms4, "get_soumission", get_owned_submission)
+    assert client.get(result, headers=headers(["PARTICIPANT"])).status_code == 200
+
+
+def test_execution_crud_and_redelivery_after_archive(env):
+    client, container = env
+    url = "/api/executions/s1"
+    body = {"soumissionId": "s1"}
+
+    assert client.post("/api/executions", json=body).status_code == 202
+    assert client.patch(url, json={"note": "Vérifiée"}).json()["note"] == "Vérifiée"
+    assert client.get(url).json()["note"] == "Vérifiée"
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == 404
+    assert client.get("/api/executions").json() == []
+    assert client.get("/api/executions/meilleures?problemeId=p1").json() == []
+
+    asyncio.run(process_message(container, b'{"soumissionId":"s1"}'))
+    assert client.get(url).status_code == 404
+    assert client.post("/api/executions", json=body).status_code == 409
+    assert len(container.ms6.scores) == 1
+
+
+def test_result_with_score_pending_cannot_be_archived(env):
+    client, container = env
+    container.ms6.fail = True
+    assert client.post("/api/executions", json={"soumissionId": "s1"}).status_code == 202
+    assert client.delete("/api/executions/s1").status_code == 409
+
+
+def test_publisher_route_accepts_only_after_publish(env):
+    client, container = env
+    url = "/api/executions/requests"
+    body = {"soumissionId": "s1"}
+    assert client.post(url, json=body).status_code == 503
+
+    async def publish(request):
+        await process_message(container, request.model_dump_json(by_alias=True).encode())
+
+    container.publish_execution = publish
+    assert client.post(url, json=body).status_code == 202
+    assert client.get("/api/executions/s1").json()["statut"] == "TERMINEE"
+
+
+def test_evaluate_with_ms3_and_mask_hidden_cases(env, monkeypatch):
+    client, container = env
+    get_tests = container.ms3.get_tests
+
+    async def get_problem_cases(problem_id):
+        assert problem_id == "2"
+        return await get_tests(problem_id)
+
+    monkeypatch.setattr(container.ms3, "get_tests", get_problem_cases)
+    monkeypatch.setattr(container, "ms4", None)
+    monkeypatch.setattr(container, "ms6", None)
+    response = client.post("/api/executions/evaluate/2", json={"langage": "PYTHON", "code": "print(1)"})
+
+    assert response.status_code == 200
+    assert float(response.json()["pourcentage"]) == 25.0
+    visible, cache = response.json()["resultats"]
+    assert (visible["casDeTestId"], visible["sortie"]) == ("t1", "1")
+    assert cache["visible"] is False
+    assert cache["casDeTestId"] is None and cache["sortie"] is None
+    assert client.get("/api/executions").json() == []

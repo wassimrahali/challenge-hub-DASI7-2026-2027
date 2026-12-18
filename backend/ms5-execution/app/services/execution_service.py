@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.container import Container
-from app.core.errors import AppError, ConflictError
+from app.core.errors import AppError, ConflictError, NotFoundError
 from app.models import Execution, ResultatTest, StatutExecution
 from app.repositories.execution_repository import ExecutionRepository
 from app.schemas.external import (
@@ -36,13 +36,18 @@ class ExecutionService:
         Lève NotFoundError (404) si MS4 ne connaît pas la soumission,
         ServiceUnavailableError (503) si MS4 reste injoignable.
         """
-        existing = self.repo.get_by_soumission(soumission_id)
-        if existing is not None and existing.statut is not StatutExecution.ERREUR:
+        existing = self.repo.get_by_soumission(soumission_id, include_deleted=True)
+        if existing is not None and (
+            existing.supprimee_le is not None or existing.statut is not StatutExecution.ERREUR
+        ):
             raise ConflictError(
                 f"Une exécution existe déjà pour la soumission {soumission_id}",
                 {"statut": existing.statut.value},
             )
 
+        # Libère le snapshot de lecture avant l’appel réseau. Une relance
+        # doit vérifier de nouveau l’état sous verrou après cet appel.
+        self.session.rollback()
         soumission = await self.c.ms4.get_soumission(soumission_id)
         try:
             if existing is None:
@@ -53,7 +58,9 @@ class ExecutionService:
                     hackathon_id=soumission.hackathon_id,
                 )
             else:
-                execution = existing
+                execution = self.repo.get_by_soumission(soumission_id, lock=True)
+                if execution is None or execution.statut is not StatutExecution.ERREUR:
+                    raise ConflictError(f"Relance impossible pour la soumission {soumission_id}")
                 self.repo.reset(
                     execution,
                     probleme_id=soumission.probleme_id,
@@ -68,17 +75,40 @@ class ExecutionService:
             ) from exc
         return execution, soumission
 
+    def update_note(self, soumission_id: str, note: str | None) -> Execution:
+        execution = self.repo.get_by_soumission(soumission_id, lock=True)
+        if execution is None:
+            raise NotFoundError(f"Aucune exécution pour la soumission {soumission_id}")
+        self.repo.update_note(execution, note)
+        self.session.commit()
+        return execution
+
+    def archive(self, soumission_id: str) -> None:
+        execution = self.repo.get_by_soumission(soumission_id, lock=True)
+        if execution is None:
+            raise NotFoundError(f"Aucune exécution pour la soumission {soumission_id}")
+        can_archive = execution.statut is StatutExecution.ERREUR or (
+            execution.statut is StatutExecution.TERMINEE and execution.score_transmis
+        )
+        if not can_archive:
+            raise ConflictError("L’exécution ou l’envoi du score est encore en attente")
+        self.repo.archive(execution)
+        self.session.commit()
+
     # ------------------------------------------------------------------
     # Étape asynchrone (tâche de fond)
     # ------------------------------------------------------------------
-    async def process(self, soumission_id: str, soumission: SoumissionDTO) -> None:
-        execution = self.repo.get_by_soumission(soumission_id)
-        if execution is None or execution.statut is not StatutExecution.EN_ATTENTE:
+    async def process(
+        self, soumission_id: str, soumission: SoumissionDTO, *, broker_delivery: bool = False
+    ) -> None:
+        execution = self.repo.lock_pending(soumission_id)
+        if execution is None:
             logger.info("Exécution %s ignorée (absente ou déjà prise en charge)", soumission_id)
             return
 
         self.repo.mark_running(execution)
-        self.session.commit()
+        if not broker_delivery:
+            self.session.commit()
 
         try:
             tests = await self.c.ms3.get_tests(soumission.probleme_id)
@@ -111,6 +141,8 @@ class ExecutionService:
         except Exception as exc:  # noqa: BLE001 - toute panne marque l'exécution en ERREUR
             logger.exception("Échec de l'exécution %s", soumission_id)
             self.session.rollback()
+            if broker_delivery:
+                raise
             execution = self.repo.get_by_soumission(soumission_id)
             self.repo.mark_error(execution, str(exc)[:1000])
             self.session.commit()

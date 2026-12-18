@@ -3,6 +3,7 @@ from app.schemas.external import ScorePayload
 
 
 class ClassementClient(BaseClient):
+    discovery_name = "classement-service"
     service_name = "MS6 Classement"
 
     async def send_score(self, payload: ScorePayload) -> None:

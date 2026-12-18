@@ -40,7 +40,7 @@ services:
       KC_DB_USERNAME: ${KC_DB_USER}
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HTTP_ENABLED: "true"
-      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME: "${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}"
     ports:
       - "8180:8080"
     depends_on:
@@ -134,6 +134,33 @@ services:
       retries: 20
     networks: [challengehub]
 
+  rabbitmq:
+    image: rabbitmq:4
+    hostname: rabbitmq
+    user: "999:999"
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -s /var/lib/rabbitmq/.erlang.cookie ]; then
+          cat /proc/sys/kernel/random/uuid > /var/lib/rabbitmq/.erlang.cookie
+        fi
+        exec docker-entrypoint.sh rabbitmq-server
+    profiles: ["services"]
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: challengehub
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-challengehub-local}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [challengehub]
+
   # ---------- Business services (profile: services) ----------
   user-service:
     <<: *spring-common
@@ -178,7 +205,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/probleme_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-    ports: ["8086:8083"]
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: challengehub
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-challengehub-local}
+      KEYCLOAK_ISSUER_URI: "${MS3_KEYCLOAK_ISSUER:-http://localhost:8180/realms/challengehub}"
+    ports: ["8083:8083"]
     depends_on:
       postgres: { condition: service_healthy }
       config-server: { condition: service_started }
@@ -197,21 +228,46 @@ services:
       config-server: { condition: service_started }
 
   
+  execution-feign:
+    build: ../backend/ms5-execution/feign
+    profiles: ["services"]
+    restart: unless-stopped
+    environment:
+      EUREKA_SERVER: http://eureka-server:8761/eureka/
+      SPRING_PROFILES_ACTIVE: "${MS5_FEIGN_PROFILE:-default}"
+      MS5_MS3_CLIENT_ID: "${MS5_MS3_CLIENT_ID:-execution-feign}"
+      MS5_MS3_CLIENT_SECRET: "${MS5_MS3_CLIENT_SECRET:-}"
+      EXECUTION_FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:-}"
+    depends_on:
+      - eureka-server
+    networks: [challengehub]
+
   execution-service:
     build: ../backend/ms5-execution
     container_name: execution-service
     profiles: ["services"]
     restart: unless-stopped
+    command: ["sh", "-ec", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8085"]
     environment:
       EUREKA_SERVER: http://eureka-server:8761/eureka/
       INSTANCE_HOST: execution-service
       CONFIG_SERVER_URL: http://config-server:8888
+      DISCOVER_DEPENDENCIES: "${MS5_DISCOVER_DEPENDENCIES:-true}"
+      FEIGN_URL: "${MS5_FEIGN_URL-http://execution-feign:8080}"
+      FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:-}"
+      RABBITMQ_URL: "amqp://challengehub:${RABBITMQ_PASSWORD:-challengehub-local}@rabbitmq:5672/"
+      KEYCLOAK_ISSUER: "${MS5_KEYCLOAK_ISSUER:-}"
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
       DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/execution_db
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "8085:8085"
     depends_on:
+      execution-feign:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
       mysql:
         condition: service_healthy
       config-server:
@@ -263,3 +319,4 @@ volumes:
   postgres-data:
   mongo-data:
   mysql-data:
+  rabbitmq-data:
