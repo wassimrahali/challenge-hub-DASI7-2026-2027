@@ -8,7 +8,7 @@ import tn.esprit.challengehub.soumission.document.Langage;
 
 import java.util.List;
 
-@FeignClient(name = "probleme-service")
+@FeignClient(name = "probleme-service", primary = false)
 public interface ProblemeClient {
 
     @GetMapping("/api/problemes/{id}")

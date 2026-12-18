@@ -18,6 +18,7 @@ public class Soumission {
     private String code;
     private LocalDateTime dateSoumission;
     private StatutSoumission statut;
+    private int retryCount = 0;
 
     public Soumission() {
     }
@@ -54,4 +55,6 @@ public class Soumission {
     public void setDateSoumission(LocalDateTime dateSoumission) { this.dateSoumission = dateSoumission; }
     public StatutSoumission getStatut() { return statut; }
     public void setStatut(StatutSoumission statut) { this.statut = statut; }
+    public int getRetryCount() { return retryCount; }
+    public void setRetryCount(int retryCount) { this.retryCount = retryCount; }
 }

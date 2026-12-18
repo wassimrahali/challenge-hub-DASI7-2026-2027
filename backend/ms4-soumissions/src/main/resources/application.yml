@@ -22,6 +22,8 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/challengehub}
   cloud:
     openfeign:
+      circuitbreaker:
+        enabled: true
       client:
         config:
           default:
@@ -63,6 +65,14 @@ management:
       show-details: when_authorized
 
 resilience4j:
+  timelimiter:
+    instances:
+      hackathonService:
+        timeoutDuration: 5s
+      problemeService:
+        timeoutDuration: 5s
+      executionService:
+        timeoutDuration: 6s
   circuitbreaker:
     instances:
       hackathonService:

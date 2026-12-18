@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.List;
 import java.util.Map;
 
-@FeignClient(name = "hackathon-service")
+@FeignClient(name = "hackathon-service", primary = false)
 public interface HackathonClient {
 
     @GetMapping("/api/hackathons/{id}")

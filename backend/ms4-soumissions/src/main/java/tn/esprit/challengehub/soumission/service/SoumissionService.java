@@ -2,7 +2,7 @@ package tn.esprit.challengehub.soumission.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.AmqpException;
+import feign.RetryableException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -23,12 +23,17 @@ import tn.esprit.challengehub.soumission.exception.RemoteServiceUnavailableExcep
 import tn.esprit.challengehub.soumission.repository.SoumissionRepository;
 
 import java.nio.charset.StandardCharsets;
+import java.net.ConnectException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeoutException;
 
 @Service
 public class SoumissionService {
@@ -43,6 +48,7 @@ public class SoumissionService {
     private final String exchange;
     private final String routingKey;
     private final String internalToken;
+    private final boolean validateProblemHackathon;
 
     public SoumissionService(
             SoumissionRepository repository,
@@ -52,7 +58,8 @@ public class SoumissionService {
             @Value("${soumission.execution.mode}") String executionMode,
             @Value("${soumission.rabbitmq.exchange}") String exchange,
             @Value("${soumission.rabbitmq.routing-key}") String routingKey,
-            @Value("${soumission.internal-token}") String internalToken) {
+            @Value("${soumission.internal-token}") String internalToken,
+            @Value("${soumission.validation.problem-hackathon-match:true}") boolean validateProblemHackathon) {
         this.repository = repository;
         this.remoteServices = remoteServices;
         this.rabbitTemplate = rabbitTemplate;
@@ -61,6 +68,7 @@ public class SoumissionService {
         this.exchange = exchange;
         this.routingKey = routingKey;
         this.internalToken = internalToken;
+        this.validateProblemHackathon = validateProblemHackathon;
     }
 
     public Soumission create(SoumissionRequest request, Authentication authentication) {
@@ -85,7 +93,7 @@ public class SoumissionService {
         if (probleme == null) {
             throw new RemoteServiceUnavailableException("probleme-service returned no problem data", null);
         }
-        if (!request.hackathonId().equals(probleme.hackathonId())) {
+        if (validateProblemHackathon && !request.hackathonId().equals(probleme.hackathonId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Problem does not belong to the requested hackathon");
         }
@@ -99,7 +107,7 @@ public class SoumissionService {
                 request.equipeId(), userId, request.langage(), request.code(),
                 LocalDateTime.now(), StatutSoumission.EN_ATTENTE);
         Soumission saved = repository.save(soumission);
-        dispatch(saved.getId());
+        dispatch(saved);
         return saved;
     }
 
@@ -180,10 +188,11 @@ public class SoumissionService {
     }
 
     public void retryDispatch(Soumission soumission) {
-        dispatch(soumission.getId());
+        dispatch(soumission);
     }
 
-    private void dispatch(String soumissionId) {
+    private void dispatch(Soumission soumission) {
+        String soumissionId = soumission.getId();
         try {
             if ("rabbitmq".equalsIgnoreCase(executionMode)) {
                 rabbitTemplate.convertAndSend(exchange, routingKey, new ExecutionTrigger(soumissionId));
@@ -192,9 +201,34 @@ public class SoumissionService {
             } else {
                 throw new IllegalStateException("Unsupported soumission.execution.mode: " + executionMode);
             }
-        } catch (AmqpException | RemoteServiceUnavailableException exception) {
-            log.warn("Could not trigger execution for submission {}; it will be retried", soumissionId, exception);
+        } catch (Exception exception) {
+            int retryCount = soumission.getRetryCount() + 1;
+            soumission.setRetryCount(retryCount);
+            if (retryCount >= 10) {
+                soumission.setStatut(StatutSoumission.ERREUR);
+            }
+            repository.save(soumission);
+
+            if (isConnectionTimeoutOrNoFallback(exception)) {
+                log.warn("Could not trigger execution for submission {}: {}", soumissionId, exception.getMessage());
+            } else {
+                log.warn("Could not trigger execution for submission {}; it will be retried",
+                        soumissionId, exception);
+            }
         }
+    }
+
+    private boolean isConnectionTimeoutOrNoFallback(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConnectException || cause instanceof SocketException
+                    || cause instanceof SocketTimeoutException || cause instanceof UnknownHostException
+                    || cause instanceof TimeoutException
+                    || cause instanceof RetryableException
+                    || cause.getClass().getSimpleName().equals("NoFallbackAvailableException")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isOrganizerOf(Authentication authentication, Long hackathonId) {
