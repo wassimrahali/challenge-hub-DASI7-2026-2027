@@ -14,6 +14,7 @@ public class Soumission {
     private Long problemeId;
     private Long equipeId;
     private Long userId;
+    private String participantKeycloakId;
     private Langage langage;
     private String code;
     private LocalDateTime dateSoumission;
@@ -47,6 +48,10 @@ public class Soumission {
     public void setEquipeId(Long equipeId) { this.equipeId = equipeId; }
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
+    public String getParticipantKeycloakId() { return participantKeycloakId; }
+    public void setParticipantKeycloakId(String participantKeycloakId) {
+        this.participantKeycloakId = participantKeycloakId;
+    }
     public Langage getLangage() { return langage; }
     public void setLangage(Langage langage) { this.langage = langage; }
     public String getCode() { return code; }

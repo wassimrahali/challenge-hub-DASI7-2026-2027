@@ -13,8 +13,8 @@ spring:
   rabbitmq:
     host: ${SPRING_RABBITMQ_HOST:localhost}
     port: ${SPRING_RABBITMQ_PORT:5672}
-    username: ${SPRING_RABBITMQ_USERNAME:guest}
-    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+    username: ${SPRING_RABBITMQ_USERNAME:challengehub}
+    password: ${SPRING_RABBITMQ_PASSWORD:${RABBITMQ_PASSWORD:challengehub-local}}
   security:
     oauth2:
       resourceserver:
@@ -95,7 +95,6 @@ soumission:
     fixed-delay: ${SOUMISSION_RETRY_DELAY:60000}
     minimum-age: ${SOUMISSION_RETRY_MINIMUM_AGE:60}
   rabbitmq:
-    exchange: ${SOUMISSION_RABBITMQ_EXCHANGE:soumission.exchange}
-    queue: ${SOUMISSION_RABBITMQ_QUEUE:execution.queue}
-    routing-key: ${SOUMISSION_RABBITMQ_ROUTING_KEY:soumission.execute}
+    exchange: ${SOUMISSION_RABBITMQ_EXCHANGE:challengehub.submissions}
+    routing-key: ${SOUMISSION_RABBITMQ_ROUTING_KEY:submission.created}
   internal-token: ${SOUMISSION_INTERNAL_TOKEN:}

@@ -10,5 +10,6 @@ eureka:
     enabled: false
 
 soumission:
+  internal-token: ${SOUMISSION_INTERNAL_TOKEN:dev-internal-token}
   validation:
     problem-hackathon-match: false

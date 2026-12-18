@@ -42,8 +42,13 @@ public class SoumissionController {
     }
 
     @GetMapping("/{id}")
-    public SoumissionResponse getById(@PathVariable String id, Authentication authentication) {
-        return soumissionService.getById(id, authentication);
+    public SoumissionResponse getById(
+            @PathVariable String id,
+            Authentication authentication,
+            @RequestHeader(name = "X-MS5-Internal-Token", required = false) String ms5InternalToken,
+            @RequestHeader(name = "X-Internal-Token", required = false) String legacyInternalToken) {
+        String internalToken = ms5InternalToken != null ? ms5InternalToken : legacyInternalToken;
+        return soumissionService.getById(id, authentication, internalToken);
     }
 
     @GetMapping("/meilleures")
@@ -56,7 +61,10 @@ public class SoumissionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateStatus(@PathVariable String id,
                              @Valid @RequestBody StatutUpdateRequest request,
-                             @RequestHeader(name = "X-Internal-Token", required = false) String internalToken) {
-        soumissionService.updateStatus(id, request.statut(), internalToken);
+                             Authentication authentication,
+                             @RequestHeader(name = "X-MS5-Internal-Token", required = false) String ms5InternalToken,
+                             @RequestHeader(name = "X-Internal-Token", required = false) String legacyInternalToken) {
+        String internalToken = ms5InternalToken != null ? ms5InternalToken : legacyInternalToken;
+        soumissionService.updateStatus(id, request.statut(), internalToken, authentication);
     }
 }

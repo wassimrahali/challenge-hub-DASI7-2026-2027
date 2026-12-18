@@ -34,6 +34,8 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/soumissions/meilleures")
                         .hasRole("ORGANISATEUR")
+                        .requestMatchers(HttpMethod.GET, "/api/soumissions/*")
+                        .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/soumissions")
                         .hasRole("PARTICIPANT")
                         .anyRequest()
