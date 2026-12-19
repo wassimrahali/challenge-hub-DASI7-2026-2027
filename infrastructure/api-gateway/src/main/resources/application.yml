@@ -117,7 +117,8 @@ spring:
               - DELETE
               - OPTIONS
             allowedHeaders:
-              - "*"
+              - Authorization
+              - Content-Type
             allowCredentials: true
 
   # SECURITY JWT
@@ -126,7 +127,9 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/challengehub}
-          jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:http://localhost:8180/realms/challengehub/protocol/openid-connect/certs}
+
+keycloak:
+  jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
 
 # SERVER
 server:
