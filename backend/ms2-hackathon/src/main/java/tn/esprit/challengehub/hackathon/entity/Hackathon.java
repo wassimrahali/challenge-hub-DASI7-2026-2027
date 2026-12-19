@@ -24,7 +24,11 @@ public class Hackathon {
     private String description;
 
     @Column(nullable = false)
-    private Long organisateurId;
+    private String organisateurId;
+
+    /** Keycloak subject (JWT sub) of the organizer who created it. Used for ownership checks. */
+    @Column(name = "organisateur_sub")
+    private String organisateurSub;
 
     private String dateDebut;
     private Integer dureeHeures;
@@ -40,8 +44,10 @@ public class Hackathon {
     public void setTitre(String titre) { this.titre = titre; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
-    public Long getOrganisateurId() { return organisateurId; }
-    public void setOrganisateurId(Long organisateurId) { this.organisateurId = organisateurId; }
+    public String getOrganisateurId() { return organisateurId; }
+    public void setOrganisateurId(String organisateurId) { this.organisateurId = organisateurId; }
+    public String getOrganisateurSub() { return organisateurSub; }
+    public void setOrganisateurSub(String organisateurSub) { this.organisateurSub = organisateurSub; }
     public String getDateDebut() { return dateDebut; }
     public void setDateDebut(String dateDebut) { this.dateDebut = dateDebut; }
     public Integer getDureeHeures() { return dureeHeures; }
