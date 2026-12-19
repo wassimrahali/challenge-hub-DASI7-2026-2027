@@ -81,6 +81,8 @@ services:
     container_name: api-gateway
     environment:
       <<: *spring-env
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/challengehub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
     ports:
       - "8080:8080"
     depends_on:
