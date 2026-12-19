@@ -227,11 +227,16 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: challengehub
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-challengehub-local}
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/challengehub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/token
+      MS4_EXECUTION_CLIENT_SECRET: ${MS4_EXECUTION_CLIENT_SECRET:-}
     ports: ["8084:8084"]
     depends_on:
       mongo: { condition: service_started }
       rabbitmq: { condition: service_healthy }
       config-server: { condition: service_started }
+      keycloak: { condition: service_started }
 
   
   execution-feign:

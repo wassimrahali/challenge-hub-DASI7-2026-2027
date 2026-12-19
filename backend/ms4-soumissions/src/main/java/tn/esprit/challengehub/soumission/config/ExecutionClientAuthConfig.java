@@ -1,7 +1,7 @@
 package tn.esprit.challengehub.soumission.config;
 
 import feign.RequestInterceptor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
@@ -12,7 +12,8 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 public class ExecutionClientAuthConfig {
 
     @Bean
-    @ConditionalOnProperty(prefix = "spring.security.oauth2.client.registration.ms5", name = "client-id")
+    @ConditionalOnExpression(
+            "!'${spring.security.oauth2.client.registration.ms5.client-secret:}'.trim().isEmpty()")
     RequestInterceptor executionServiceToken(
             ClientRegistrationRepository registrations,
             OAuth2AuthorizedClientService clients) {
