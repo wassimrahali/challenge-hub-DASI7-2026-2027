@@ -50,3 +50,35 @@ Pour l’appel de MS5, configurer un client confidentiel `execution-feign` avec 
 La création, la modification et la suppression d’un problème enregistrent un événement dans PostgreSQL, dans la même transaction que le CRUD. Le planificateur publie sur l’exchange `challengehub.problems`. La file durable `problemes.events` reçoit les clés `problem.created`, `problem.updated` et `problem.deleted`.
 
 Le message contient `eventId`, `type`, `problemeId`, `hackathonId` et `occurredAt`. Une publication confirmée et routée est retirée de la table `probleme_outbox`. En cas de panne, MS3 conserve l’événement et retente avec un délai croissant. Les consommateurs peuvent dédupliquer les nouvelles livraisons par `eventId`.
+
+Les problèmes exposent langagesAcceptes pour le contrat MS4. Les anciens problèmes sans valeur acceptent PYTHON et JAVA. Une liste fournie doit contenir au moins un de ces langages. Les routes /{id}/tests et /{id}/cas-tests sont des alias protégés identiques pour les appels interservices.
+
+## Scénario Swagger des communications
+
+Ouvrir le Swagger central http://localhost:8080/swagger-ui.html et sélectionner MS3. Chaque résumé indique les services appelés.
+
+1. Préparer un hackathon existant dans MS2 et relever son id. Pour les écritures MS3, Authorize attend un jeton du realm challengehub contenant l’audience probleme-service et le rôle ADMIN, ou ORGANISATEUR avec userId correspondant à organisateurId dans MS2.
+2. POST /api/problemes vérifie le hackathon par Feign. Exemple de corps, avec hackathonId adapté :
+
+```json
+{"titre":"Somme Swagger","description":"Additionner deux entiers","difficulte":"FACILE","points":100,"langagesAcceptes":["PYTHON","JAVA"],"limiteTemps":5000,"limiteMemoire":256,"hackathonId":1}
+```
+
+3. Relever l’id renvoyé, puis POST /api/problemes/{id}/cas-tests avec chacun des corps suivants :
+
+```json
+{"entree":"2 3","sortieAttendue":"5","visible":true,"poids":1}
+```
+
+```json
+{"entree":"-3 5","sortieAttendue":"2","visible":false,"poids":3}
+```
+
+4. GET /api/problemes/{id}/exemples retourne seulement le test visible. GET /api/problemes/{id}/cas-tests avec un jeton autorisé retourne les deux tests. Sans jeton, ce dernier appel renvoie 401.
+5. Sélectionner MS5 dans le Swagger central et exécuter POST /api/executions/evaluate/{probleme_id}/score avec le problème créé et le corps suivant, en adaptant hackathonId :
+
+```json
+{"hackathonId":1,"equipeId":901,"langage":"PYTHON","code":"a,b=map(int,input().split())\nprint(a+b)"}
+```
+
+Le résultat attendu est ACCEPTED, 100.00, scoreTransmis=true. L’identifiant soumissionId est généré. La route lit les tests dans MS3, exécute dans Docker et transmet le score à MS6.

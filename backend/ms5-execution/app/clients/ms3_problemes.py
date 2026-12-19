@@ -6,6 +6,10 @@ class ProblemesClient(BaseClient):
     discovery_name = "probleme-service"
     service_name = "MS3 Problèmes"
 
+    async def get_problem(self, probleme_id: str) -> dict:
+        response = await self._request("GET", f"/api/problemes/{probleme_id}")
+        return response.json()
+
     async def get_tests(self, probleme_id: str) -> list[CasDeTestDTO]:
         """Lit les cas de test exposés par MS3, y compris les cas cachés."""
         headers = {}

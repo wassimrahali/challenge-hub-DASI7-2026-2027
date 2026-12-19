@@ -28,6 +28,16 @@ public class Probleme {
 
     private Integer points;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "probleme_langages", joinColumns = @JoinColumn(name = "probleme_id"))
+    @Column(name = "langage", nullable = false)
+    private java.util.List<String> langagesAcceptes;
+
+    public java.util.List<String> getLangagesAcceptes() {
+        return langagesAcceptes == null || langagesAcceptes.isEmpty()
+                ? java.util.List.of("PYTHON", "JAVA") : java.util.List.copyOf(langagesAcceptes);
+    }
+
     private Integer limiteTemps;
 
     private Integer limiteMemoire;

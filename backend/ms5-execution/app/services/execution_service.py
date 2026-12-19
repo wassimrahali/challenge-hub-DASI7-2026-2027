@@ -99,7 +99,8 @@ class ExecutionService:
     # Étape asynchrone (tâche de fond)
     # ------------------------------------------------------------------
     async def process(
-        self, soumission_id: str, soumission: SoumissionDTO, *, broker_delivery: bool = False
+        self, soumission_id: str, soumission: SoumissionDTO, *, broker_delivery: bool = False,
+        notify_submission: bool = True
     ) -> None:
         execution = self.repo.lock_pending(soumission_id)
         if execution is None:
@@ -146,10 +147,12 @@ class ExecutionService:
             execution = self.repo.get_by_soumission(soumission_id)
             self.repo.mark_error(execution, str(exc)[:1000])
             self.session.commit()
-            await self._notify_ms4(soumission_id, StatutSoumission.ERREUR)
+            if notify_submission:
+                await self._notify_ms4(soumission_id, StatutSoumission.ERREUR)
             return
 
-        await self._notify_ms4(soumission_id, StatutSoumission.EXECUTEE)
+        if notify_submission:
+            await self._notify_ms4(soumission_id, StatutSoumission.EXECUTEE)
         await self.push_score(execution)
 
     # ------------------------------------------------------------------

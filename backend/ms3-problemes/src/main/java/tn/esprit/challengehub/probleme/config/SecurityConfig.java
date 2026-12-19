@@ -42,7 +42,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
                                 "/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/problemes/*/cas-tests", "/api/problemes/cas-tests/*")
+                        .requestMatchers(HttpMethod.GET, "/api/problemes/*/cas-tests", "/api/problemes/*/tests", "/api/problemes/cas-tests/*")
                             .hasAnyRole("ADMIN", "ORGANISATEUR", "MS5")
                         .requestMatchers(HttpMethod.GET, "/api/problemes", "/api/problemes/*",
                                 "/api/problemes/hackathon/*", "/api/problemes/*/exemples").permitAll()

@@ -1,4 +1,5 @@
 import asyncio
+import json
 from types import SimpleNamespace
 
 import httpx
@@ -8,7 +9,9 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from app.api import security
 from app.clients import base
 from app.clients.ms3_problemes import ProblemesClient
+from app.clients.ms4_soumissions import SoumissionsClient
 from app.core.config import Settings
+from app.schemas.external import StatutSoumission
 from app.tasks.rabbitmq import process_message
 
 
@@ -151,3 +154,69 @@ def test_evaluate_with_ms3_and_mask_hidden_cases(env, monkeypatch):
     assert cache["visible"] is False
     assert cache["casDeTestId"] is None and cache["sortie"] is None
     assert client.get("/api/executions").json() == []
+
+
+def test_ms4_internal_token_is_used_for_read_and_status_only_in_direct_mode(monkeypatch):
+    original_client = httpx.AsyncClient
+
+    async def check(feign_url, expected_token):
+        requests = []
+
+        def respond(request):
+            requests.append(request)
+            assert request.headers.get("X-Internal-Token") == expected_token
+            if request.method == "PATCH":
+                assert request.url.path == "/api/soumissions/s1/statut"
+                assert json.loads(request.content) == {"statut": "EXÉCUTÉE"}
+                return httpx.Response(204)
+            return httpx.Response(200, json={
+                "id": "s1", "code": "print(1)", "langage": "PYTHON",
+                "problemeId": "2", "equipeId": "3", "hackathonId": "4",
+                "participantKeycloakId": "participant-1",
+            })
+
+        def make_client(**kwargs):
+            return original_client(**kwargs, transport=httpx.MockTransport(respond))
+
+        monkeypatch.setattr(base.httpx, "AsyncClient", make_client)
+        settings = Settings(feign_url=feign_url, soumission_internal_token="ms4-token",
+                            feign_internal_token="feign-token")
+        client = SoumissionsClient("http://ms4:8084", settings)
+        try:
+            submission = await client.get_soumission("s1")
+            assert submission.code == "print(1)" and submission.participant_keycloak_id == "participant-1"
+            await client.update_statut("s1", StatutSoumission.EXECUTEE)
+        finally:
+            await client.aclose()
+        assert [request.method for request in requests] == ["GET", "PATCH"]
+        assert all(request.headers.get("X-MS5-Internal-Token") == ("feign-token" if feign_url else None)
+                   for request in requests)
+
+    asyncio.run(check("", "ms4-token"))
+    asyncio.run(check("http://execution-feign:8080", None))
+
+
+def test_evaluate_and_send_score_without_ms4_and_retry(env, monkeypatch):
+    from app.services.execution_service import ExecutionService
+    client, container = env
+
+    async def problem(identifier):
+        return {"hackathonId": 1, "langagesAcceptes": ["PYTHON"]}
+
+    monkeypatch.setattr(container.ms3, "get_problem", problem, raising=False)
+    container.ms4 = None
+    container.ms6.fail = True
+    body = {"hackathonId": 1, "equipeId": 901, "langage": "PYTHON", "code": "print(1)"}
+    response = client.post('/api/executions/evaluate/2/score', json=body)
+    assert response.status_code == 200
+    result = response.json()
+    assert result['statut'] == 'TERMINEE' and result['scoreTransmis'] is False
+    assert result['resultats'][1]['sortie'] is None
+    container.ms6.fail = False
+    with container.session_factory() as session:
+        assert asyncio.run(ExecutionService(session, container).retry_pending_scores()) == 1
+    assert container.ms6.scores[0].equipe_id == '901'
+    assert container.ms6.scores[0].probleme_id == '2'
+    body['soumissionId'] = result['soumissionId']
+    assert client.post('/api/executions/evaluate/2/score', json=body).status_code == 409
+    assert client.post('/api/executions/evaluate/2/score', json={**body,'hackathonId':999}).status_code == 409

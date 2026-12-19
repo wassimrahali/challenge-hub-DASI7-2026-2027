@@ -87,9 +87,13 @@ Le profil Compose `services` lance `execution-feign`, le composant Spring de MS5
 
 Avec `FEIGN_URL` vide, le lancement Python seul utilise les URL `MS3_URL`, `MS4_URL` et `MS6_URL`. Dans ce mode, `DISCOVER_DEPENDENCIES=true` permet à Python de résoudre directement les services via Eureka.
 
+### Lecture et statut dans MS4
+
+Dans Compose, configurer `SOUMISSION_INTERNAL_TOKEN` dans `infrastructure/.env`. MS4 et le composant Feign utilisent cette valeur commune. Feign envoie `X-Internal-Token` uniquement à MS4 pour lire le code et transmettre le statut. `MS5_FEIGN_INTERNAL_TOKEN` protège le lien FastAPI → Feign et doit avoir une valeur distincte. En mode Python direct, configurer `SOUMISSION_INTERNAL_TOKEN` dans le `.env` de MS5.
+
 ### Contrat RabbitMQ
 
-Le consommateur démarre quand `RABBITMQ_URL` est défini. Le profil Compose `services` fournit le broker et configure cette URL. `RABBITMQ_PASSWORD` permet de remplacer le mot de passe de développement. Utiliser une valeur compatible avec une URL AMQP.
+Le consommateur démarre quand `RABBITMQ_URL` est défini. Le profil Compose `services` fournit le broker, configure cette URL et active le mode RabbitMQ de MS4. `RABBITMQ_PASSWORD` permet de remplacer le mot de passe de développement. Utiliser une valeur compatible avec une URL AMQP.
 
 - Exchange direct durable `challengehub.submissions`.
 - Clé de routage `submission.created`, file durable `execution.requests`.
@@ -117,3 +121,9 @@ La suite utilise SQLite en mémoire et des clients simulés. Elle ne dépend pas
 - L'exécution utilise un conteneur jetable sans réseau, en lecture seule, avec limites CPU, mémoire, processus, temps et sortie.
 - `GET /api/executions/meilleures?problemeId=` renvoie la meilleure exécution terminée par équipe, triée par score décroissant.
 - Le flux connecté nécessite une soumission existante dans MS4, ses tests dans MS3 et un récepteur de scores dans MS6.
+
+MS6 utilise CLASSEMENT_INTERNAL_TOKEN pour recevoir les scores via X-Internal-Token. Compose partage ce secret avec le composant Feign. En mode Python direct, le client MS6 lit la même variable. Le classement conserve les meilleurs résultats et les points dans PostgreSQL. Sa validation finale attend les membres des équipes de MS2 et transmet les participations à MS7.
+
+### Démonstration automatique MS3 → MS5 → MS6
+
+Dans Swagger, POST /api/executions/evaluate/{probleme_id}/score accepte code, langage, hackathonId et equipeId. soumissionId est facultatif et sera généré. L’appel récupère le problème et ses tests dans MS3, persiste le résultat puis transmet le score à MS6. La réponse inclut soumissionId, les résultats avec sorties cachées masquées, et scoreTransmis. Si MS6 est indisponible, le planificateur retente l’envoi. Un soumissionId déjà utilisé renvoie 409. Cette démonstration utilise les droits administrateur quand JWT est activé, et crée directement une exécution sans passer par MS4. Elle modifie le classement de l’équipe choisie.

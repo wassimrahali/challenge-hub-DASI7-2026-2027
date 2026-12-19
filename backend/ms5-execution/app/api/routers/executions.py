@@ -1,3 +1,5 @@
+from sqlalchemy.exc import IntegrityError
+
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Response
@@ -18,10 +20,11 @@ from app.schemas.execution import (
     ExecutionUpdate,
     ProblemEvaluationOut,
     ProblemEvaluationRequest,
+    RankedEvaluationRequest,
     ResultatTestOut,
     to_execution_out,
 )
-from app.schemas.external import CasDeTestDTO
+from app.schemas.external import CasDeTestDTO, SoumissionDTO
 from app.services.evaluator import CodeEvaluationService
 from app.services.execution_service import ExecutionService
 from app.tasks.run_execution import run_execution_task
@@ -161,6 +164,47 @@ async def evaluer_probleme(
             for test, run in evaluation.results
         ],
     )
+
+
+@router.post(
+    "/evaluate/{probleme_id}/score",
+    dependencies=[Depends(require_operator)],
+    response_model=ExecutionOut,
+    tags=["Évaluation MS5 avec microservices"],
+    summary="MS3 → MS5 → MS6 : évaluer et transmettre le score",
+    description="Lit le problème et ses cas dans MS3, enregistre l’exécution et transmet "
+    "le score à MS6. Un score non transmis est conservé pour le planificateur de reprise. "
+    "Un identifiant de soumission est généré si soumissionId est omis.",
+    responses={404: {"description": "Problème introuvable"},
+               409: {"description": "Identifiant déjà utilisé ou problème incompatible"},
+               503: {"description": "MS3 indisponible"}},
+)
+async def evaluer_et_classer(
+    probleme_id: Annotated[int, Path(gt=0, le=9_223_372_036_854_775_807, examples=[2])],
+    body: RankedEvaluationRequest,
+    service: ExecutionService = Depends(get_execution_service),
+) -> ExecutionOut:
+    problem = await service.c.ms3.get_problem(str(probleme_id))
+    if str(problem.get("hackathonId")) != str(body.hackathon_id):
+        raise ConflictError("Le problème appartient à un autre hackathon")
+    if body.langage.value not in problem.get("langagesAcceptes", ["PYTHON", "JAVA"]):
+        raise ConflictError("Langage non accepté pour ce problème")
+    submission = SoumissionDTO(
+        id=body.soumission_id, code=body.code, langage=body.langage,
+        problemeId=str(probleme_id), equipeId=str(body.equipe_id), hackathonId=str(body.hackathon_id),
+    )
+    try:
+        execution = service.repo.create(
+            soumission_id=submission.id, probleme_id=submission.probleme_id,
+            equipe_id=submission.equipe_id, hackathon_id=submission.hackathon_id,
+        )
+        service.session.commit()
+    except IntegrityError as exc:
+        service.session.rollback()
+        raise ConflictError("Cet identifiant de soumission possède déjà une exécution") from exc
+    await service.process(submission.id, submission, notify_submission=False)
+    service.session.refresh(execution)
+    return to_execution_out(execution)
 
 
 @router.get(

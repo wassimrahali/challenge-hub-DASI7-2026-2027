@@ -21,10 +21,12 @@ class InternalApiSecurity {
     @Bean
     SecurityFilterChain internalApi(HttpSecurity http,
             @Value("${execution.feign.internal-token:}") String token,
-            @Value("${spring.security.oauth2.client.registration.problemes.client-id:}") String clientId)
+            @Value("${spring.security.oauth2.client.registration.problemes.client-id:}") String clientId,
+            @Value("${soumission.internal-token:}") String soumissionToken,
+            @Value("${classement.internal-token:}") String classementToken)
             throws Exception {
-        if (!clientId.isBlank() && token.isBlank()) {
-            throw new IllegalStateException("Jeton interne MS5 requis pour activer le compte de service Keycloak");
+        if ((!clientId.isBlank() || !soumissionToken.isBlank() || !classementToken.isBlank()) && token.isBlank()) {
+            throw new IllegalStateException("Jeton interne MS5 requis pour activer les appels authentifiés via Feign");
         }
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

@@ -1,10 +1,16 @@
 from app.clients.base import BaseClient
+from app.core.config import Settings
 from app.schemas.external import ScorePayload
 
 
 class ClassementClient(BaseClient):
     discovery_name = "classement-service"
     service_name = "MS6 Classement"
+
+    def __init__(self, base_url: str, settings: Settings) -> None:
+        super().__init__(base_url, settings)
+        if not settings.feign_url and settings.classement_internal_token:
+            self._http.headers["X-Internal-Token"] = settings.classement_internal_token
 
     async def send_score(self, payload: ScorePayload) -> None:
         """POST /api/classements/scores (interne)."""

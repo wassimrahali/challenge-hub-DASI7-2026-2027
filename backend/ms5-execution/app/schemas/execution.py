@@ -1,6 +1,7 @@
 """Contrats de l'API d'exécution (JSON en camelCase, comme les autres services)."""
 from datetime import datetime
 from decimal import Decimal
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -81,6 +82,13 @@ class ProblemEvaluationRequest(BaseModel):
     langage: Langage
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+class RankedEvaluationRequest(ProblemEvaluationRequest):
+    hackathon_id: int = Field(alias="hackathonId", gt=0, le=9_223_372_036_854_775_807)
+    equipe_id: int = Field(alias="equipeId", gt=0, le=9_223_372_036_854_775_807)
+    soumission_id: str = Field(default_factory=lambda: "swagger-" + uuid4().hex,
+                               alias="soumissionId", min_length=1, max_length=64)
 
 
 class EvaluationRequest(ProblemEvaluationRequest):

@@ -69,6 +69,13 @@ spring:
           predicates:
             - Path=/api/classements/**
 
+        - id: classement-service-openapi
+          uri: lb://classement-service
+          predicates:
+            - Path=/classement-service/openapi.json
+          filters:
+            - SetPath=/openapi.json
+
         - id: talent-service-api
           uri: lb://talent-service
           predicates:
@@ -85,6 +92,9 @@ springdoc:
     path: /swagger-ui.html
     disable-swagger-default-url: true
     urls:
+      - name: MS6 - Classement
+        url: /classement-service/openapi.json
+
       - name: MS1 - User Service
         url: /user-service/v3/api-docs
 

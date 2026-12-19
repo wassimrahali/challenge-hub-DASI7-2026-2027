@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     feign_url: str = ""
     feign_internal_token: str = ""
     ms3_access_token: str = ""
+    soumission_internal_token: str = ""
+    classement_internal_token: str = ""
 
     rabbitmq_url: str = ""
 

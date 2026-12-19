@@ -222,9 +222,15 @@ services:
     environment:
       <<: *spring-env
       SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/soumission_db
+      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:-}"
+      SOUMISSION_EXECUTION_MODE: "${SOUMISSION_EXECUTION_MODE:-rabbitmq}"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: challengehub
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-challengehub-local}
     ports: ["8084:8084"]
     depends_on:
       mongo: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
       config-server: { condition: service_started }
 
   
@@ -238,6 +244,8 @@ services:
       MS5_MS3_CLIENT_ID: "${MS5_MS3_CLIENT_ID:-execution-feign}"
       MS5_MS3_CLIENT_SECRET: "${MS5_MS3_CLIENT_SECRET:-}"
       EXECUTION_FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:-}"
+      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:-}"
+      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:-}"
     depends_on:
       - eureka-server
     networks: [challengehub]
@@ -255,6 +263,8 @@ services:
       DISCOVER_DEPENDENCIES: "${MS5_DISCOVER_DEPENDENCIES:-true}"
       FEIGN_URL: "${MS5_FEIGN_URL-http://execution-feign:8080}"
       FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:-}"
+      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:-}"
+      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:-}"
       RABBITMQ_URL: "amqp://challengehub:${RABBITMQ_PASSWORD:-challengehub-local}@rabbitmq:5672/"
       KEYCLOAK_ISSUER: "${MS5_KEYCLOAK_ISSUER:-}"
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
@@ -290,7 +300,11 @@ services:
     restart: unless-stopped
     environment:
       EUREKA_SERVER: http://eureka-server:8761/eureka/
-      CONFIG_SERVER: http://config-server:8888
+      INSTANCE_HOST: classement-service
+      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:-}"
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
+      RABBITMQ_URL: "amqp://challengehub:${RABBITMQ_PASSWORD:-challengehub-local}@rabbitmq:5672/"
+      MS6_CLIENT_SECRET: "${MS6_CLIENT_SECRET:-}"
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/classement_db
     ports: ["8086:8086"]
     depends_on:

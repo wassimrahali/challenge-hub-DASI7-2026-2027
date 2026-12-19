@@ -49,7 +49,7 @@ async def consume(container: Container) -> None:
         await connection.connect(timeout=5)
         channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
         await channel.set_qos(prefetch_count=1)
-        exchange = await channel.declare_exchange(EXCHANGE, durable=True)
+        exchange = await channel.declare_exchange(EXCHANGE, aio_pika.ExchangeType.DIRECT, durable=True)
         queue = await channel.declare_queue(
             "execution.requests",
             durable=True,

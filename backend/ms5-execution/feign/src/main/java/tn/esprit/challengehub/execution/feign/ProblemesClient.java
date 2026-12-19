@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 @FeignClient(name = "probleme-service", configuration = ProblemesClient.ClientCredentials.class)
 public interface ProblemesClient {
+    @GetMapping("/api/problemes/{id}")
+    JsonNode problem(@PathVariable("id") String id);
+
     @GetMapping("/api/problemes/{id}/cas-tests")
     JsonNode tests(@PathVariable("id") String id);
 

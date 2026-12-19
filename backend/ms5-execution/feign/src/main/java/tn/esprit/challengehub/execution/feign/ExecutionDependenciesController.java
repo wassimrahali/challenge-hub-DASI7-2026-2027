@@ -24,6 +24,11 @@ class ExecutionDependenciesController {
         this.classement = classement;
     }
 
+    @GetMapping("/api/problemes/{id}")
+    JsonNode problem(@PathVariable("id") String id) {
+        return problemes.problem(id);
+    }
+
     @GetMapping("/api/problemes/{id}/cas-tests")
     JsonNode tests(@PathVariable("id") String id) {
         return problemes.tests(id);

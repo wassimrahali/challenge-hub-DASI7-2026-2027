@@ -25,11 +25,15 @@ public class ProblemeRequest {
 
     @NotNull
     @Positive
+    @com.fasterxml.jackson.annotation.JsonAlias("limiteTempsMs")
     private Integer limiteTemps;
 
     @NotNull
     @Positive
+    @com.fasterxml.jackson.annotation.JsonAlias("limiteMemoireMo")
     private Integer limiteMemoire;
+
+    private java.util.List<@Pattern(regexp="PYTHON|JAVA") String> langagesAcceptes;
 
     @NotNull
     @Positive

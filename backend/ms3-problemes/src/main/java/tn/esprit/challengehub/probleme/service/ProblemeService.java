@@ -81,6 +81,12 @@ public class ProblemeService {
         probleme.setDescription(request.getDescription());
         probleme.setDifficulte(request.getDifficulte());
         probleme.setPoints(request.getPoints());
+        if (request.getLangagesAcceptes() != null) {
+            if (request.getLangagesAcceptes().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Un langage accepté est requis");
+            }
+            probleme.setLangagesAcceptes(new java.util.ArrayList<>(request.getLangagesAcceptes().stream().distinct().toList()));
+        }
         probleme.setLimiteTemps(request.getLimiteTemps());
         probleme.setLimiteMemoire(request.getLimiteMemoire());
         probleme.setHackathonId(request.getHackathonId());

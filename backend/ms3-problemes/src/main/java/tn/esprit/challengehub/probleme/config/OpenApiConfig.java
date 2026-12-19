@@ -23,7 +23,9 @@ public class OpenApiConfig {
                         .bearerFormat("JWT")))
                 .info(new Info()
                         .title("ChallengeHub - MS3 Problemes")
-                        .description("Gestion des problemes et des cas de test")
+                        .description("Communications MS3 : appelle MS2 via OpenFeign/Eureka lors des écritures. "
+                                + "Appelé par MS4 pour le problème, MS5 pour les tests protégés et MS6 pour les points. "
+                                + "Publie les événements de problèmes sur RabbitMQ avec reprise après panne.")
                         .version("1.0"))
                 .servers(List.of(
                         new Server()

@@ -2,6 +2,7 @@ import os
 
 # Isoler les tests avant tout import de l’application, même depuis Docker Compose.
 os.environ["EUREKA_ENABLED"] = "false"
+os.environ["DISCOVER_DEPENDENCIES"] = "false"
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["CONFIG_SERVER_URL"] = ""
 os.environ["RABBITMQ_URL"] = ""
