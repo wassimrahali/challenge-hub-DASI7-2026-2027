@@ -33,10 +33,10 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/api/executions").denyAll()
                         .pathMatchers(HttpMethod.POST, "/api/classements/scores").denyAll()
                         .pathMatchers(HttpMethod.POST, "/api/portfolios/participations").denyAll()
-                        .pathMatchers(HttpMethod.GET, "/api/problemes/*/tests").denyAll()
+                        .pathMatchers(HttpMethod.GET, "/api/problemes/*/tests", "/api/problemes/*/cas-tests", "/api/problemes/cas-tests/*").denyAll()
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/actuator/health", "/actuator/health/**", "/actuator/info",
-                                "/eureka/**", "/swagger-ui.html", "/swagger-ui/**",
+                                "/eureka/**", "/openapi/application.json", "/swagger-ui.html", "/swagger-ui/**",
                                 "/webjars/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**",
                                 "/user-service/v3/api-docs", "/user-service/v3/api-docs/**",
                                 "/hackathon-service/v3/api-docs", "/hackathon-service/v3/api-docs/**",

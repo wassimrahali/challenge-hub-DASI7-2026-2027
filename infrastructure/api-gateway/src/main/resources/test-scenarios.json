@@ -1,0 +1,349 @@
+{
+  "mode": "Catalogue de tests : aucune action exécutée par cette lecture",
+  "connexion": {
+    "clientId": "challengehub-swagger",
+    "secret": "laisser vide",
+    "scope": "openid",
+    "dureeJeton": "5 minutes",
+    "comptes": [
+      {
+        "username": "organisateur-demo",
+        "passwordVariable": "DEMO_ORGANISATEUR_PASSWORD",
+        "usage": "MS2/MS3, validation MS6, recrutement MS7"
+      },
+      {
+        "username": "candidat-demo",
+        "passwordVariable": "DEMO_CANDIDAT_PASSWORD",
+        "usage": "Soumission MS4 avec équipe inscrite et hackathon EN_COURS, portfolio propre"
+      },
+      {
+        "username": "execution-demo",
+        "passwordVariable": "MS5_SWAGGER_DEMO_PASSWORD",
+        "usage": "Évaluation MS5, publisher RabbitMQ, lecture des scores MS6"
+      }
+    ]
+  },
+  "demoExistante": {
+    "hackathonId": 8,
+    "problemeId": 5,
+    "equipeId": 2,
+    "soumissionId": "6b27852844637c4975e31e4d",
+    "userId": "06d7c88b-c339-4163-a479-a1489769307b",
+    "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
+    "candidatureId": "6b27854c14f2ea6f1bfdbcea",
+    "points": 150,
+    "verdict": "ACCEPTED",
+    "smtp": "Mailpit local",
+    "gateway": "http://localhost:8080",
+    "ms4Modifie": false
+  },
+  "parMicroservice": [
+    {
+      "ms": "MS1",
+      "test": "Profils et entreprise",
+      "method": "GET",
+      "url": "/api/utilisateurs/06d7c88b-c339-4163-a479-a1489769307b",
+      "body": null,
+      "verification": "Profil participant MS1 réel ; les lectures MS2/MS7 utilisent cet UUID."
+    },
+    {
+      "ms": "MS2",
+      "test": "Hackathon et membres",
+      "method": "GET",
+      "url": "/api/equipes/2/membres",
+      "body": null,
+      "verification": "Membre réel UUID MS1. Vérifier aussi /api/inscriptions?equipeId=2 et /api/hackathons/8."
+    },
+    {
+      "ms": "MS3",
+      "test": "Problème et inputs visibles",
+      "method": "GET",
+      "url": "/api/problemes/5/exemples",
+      "body": null,
+      "verification": "Un cas visible avec entree et sortieAttendue. Les cas cachés ne sont pas exposés par cette route."
+    },
+    {
+      "ms": "MS4",
+      "test": "Lecture de la soumission de test",
+      "method": "GET",
+      "url": "/api/soumissions/6b27852844637c4975e31e4d",
+      "body": null,
+      "verification": "Se connecter avec candidat-demo : soumission réellement créée par ce candidat, code et statut EXÉCUTÉE. Son id est identique au soumissionId dans MS5/MS6."
+    },
+    {
+      "ms": "MS5",
+      "test": "Exécution enregistrée et notifications",
+      "method": "GET",
+      "url": "/api/executions/6b27852844637c4975e31e4d",
+      "body": null,
+      "verification": "Compte execution-demo ou candidat propriétaire : TERMINEE, ACCEPTED, scoreTransmis=true. Filtrer aussi GET /api/executions?soumissionId=6b27852844637c4975e31e4d"
+    },
+    {
+      "ms": "MS6",
+      "test": "Score et rang persistés",
+      "method": "GET",
+      "url": "/api/classements/8",
+      "body": null,
+      "verification": "Équipe 2, 150 points, rang 1, valide=true. /api/classements/scores?hackathonId=8 montre la même soumission réelle MS4."
+    },
+    {
+      "ms": "MS7",
+      "test": "Candidature persistée et SMTP",
+      "method": "GET",
+      "url": "/api/recrutements/6b27854c14f2ea6f1bfdbcea",
+      "body": null,
+      "verification": "Compte organisateur-demo : CONTACTE et dateContact. Email initial dans Mailpit http://localhost:8025. Aucune nouvelle émission pendant ce GET."
+    }
+  ],
+  "nouveauParcours": {
+    "attention": "Les hackathons de démonstration 7 et 8 sont clôturés. Créer un nouveau hackathon. Les chaînes $... sont des variables du parcours : remplacer chacune par la valeur retournée avant de copier le JSON dans une opération. Aucun endpoint ne substitue ces variables automatiquement.",
+    "etapes": [
+      {
+        "ms": "MS2",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/hackathons",
+        "body": {
+          "titre": "Nouveau test global",
+          "description": "Parcours des sept microservices",
+          "organisateurId": 1,
+          "dateDebut": "2026-12-21T09:00:00",
+          "dureeHeures": 24,
+          "tailleMaxEquipe": 4,
+          "prix": 1000
+        },
+        "conserver": "id → $hackathonId"
+      },
+      {
+        "ms": "MS3",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/problemes",
+        "body": {
+          "titre": "Somme",
+          "description": "Lire a et b et afficher leur somme",
+          "difficulte": "FACILE",
+          "points": 150,
+          "limiteTempsMs": 2000,
+          "limiteMemoireMo": 256,
+          "langagesAcceptes": [
+            "PYTHON",
+            "JAVA"
+          ],
+          "hackathonId": "$hackathonId"
+        },
+        "conserver": "id → $problemeId",
+        "communication": "MS3 → MS2 via Feign/Eureka ; PostgreSQL et outbox RabbitMQ"
+      },
+      {
+        "ms": "MS3",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/problemes/$problemeId/tests",
+        "body": {
+          "entree": "2 3",
+          "sortieAttendue": "5",
+          "poids": 1,
+          "visible": true
+        },
+        "communication": "Écriture PostgreSQL ; vérifier GET /api/problemes/$problemeId/exemples"
+      },
+      {
+        "ms": "MS3",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/problemes/$problemeId/tests",
+        "body": {
+          "entree": "17 25",
+          "sortieAttendue": "42",
+          "poids": 3,
+          "visible": false
+        },
+        "verification": "Absent des exemples publics ; utilisé par MS5 et masqué dans les résultats"
+      },
+      {
+        "ms": "MS2",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/equipes",
+        "body": {
+          "hackathonId": "$hackathonId",
+          "nom": "Équipe Swagger global"
+        },
+        "conserver": "id → $equipeId"
+      },
+      {
+        "ms": "MS2",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/equipes/$equipeId/membres",
+        "body": {
+          "utilisateurId": "06d7c88b-c339-4163-a479-a1489769307b",
+          "userId": 2
+        },
+        "communication": "MS2 → MS1 via Eureka ; userId 2 correspond au compte candidat-demo"
+      },
+      {
+        "ms": "MS2",
+        "compte": "organisateur-demo",
+        "method": "PATCH",
+        "url": "/api/hackathons/$hackathonId/statut",
+        "body": {
+          "statut": "INSCRIPTIONS_OUVERTES"
+        }
+      },
+      {
+        "ms": "MS2",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/inscriptions",
+        "body": {
+          "hackathonId": "$hackathonId",
+          "equipeId": "$equipeId"
+        }
+      },
+      {
+        "ms": "MS2",
+        "compte": "organisateur-demo",
+        "method": "PATCH",
+        "url": "/api/hackathons/$hackathonId/statut",
+        "body": {
+          "statut": "EN_COURS"
+        }
+      },
+      {
+        "ms": "MS4",
+        "compte": "candidat-demo",
+        "method": "POST",
+        "url": "/api/soumissions",
+        "body": {
+          "hackathonId": "$hackathonId",
+          "problemeId": "$problemeId",
+          "equipeId": "$equipeId",
+          "langage": "PYTHON",
+          "code": "a,b=map(int,input().split())\nprint(a+b)"
+        },
+        "conserver": "soumissionId (ou id) → $soumissionId",
+        "communication": "Vérifie MS2/MS3, écrit MongoDB, puis déclenche MS5 (RabbitMQ ou REST selon sa configuration). Ne pas modifier MS4."
+      },
+      {
+        "ms": "MS5",
+        "compte": "execution-demo",
+        "method": "GET",
+        "url": "/api/executions/$soumissionId",
+        "body": null,
+        "verification": "Répéter jusqu’à TERMINEE, ACCEPTED, 100 %, scoreTransmis=true ; inspecter aussi /api/executions/communications/notifications?soumissionId=$soumissionId"
+      },
+      {
+        "ms": "MS6",
+        "compte": "organisateur-demo",
+        "method": "GET",
+        "url": "/api/classements/$hackathonId",
+        "body": null,
+        "verification": "150 points pour $equipeId ; une tentative inférieure ou égale ne remplace pas la meilleure soumission"
+      },
+      {
+        "ms": "MS2",
+        "compte": "organisateur-demo",
+        "method": "PATCH",
+        "url": "/api/hackathons/$hackathonId/statut",
+        "body": {
+          "statut": "CLOTURE"
+        }
+      },
+      {
+        "ms": "MS6",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/classements/$hackathonId/validation",
+        "body": null,
+        "communication": "MS6 → MS2 pour équipes/inscriptions/membres → MS7 avec JWT MS6 et reprise outbox"
+      },
+      {
+        "ms": "MS7",
+        "compte": "candidat-demo",
+        "method": "PATCH",
+        "url": "/api/portfolios/06d7c88b-c339-4163-a479-a1489769307b/visibilite",
+        "body": {
+          "visible": true
+        }
+      },
+      {
+        "ms": "MS7",
+        "compte": "organisateur-demo",
+        "method": "GET",
+        "url": "/api/recrutements/candidats?hackathonId=$hackathonId&top=1&problemeId=$problemeId",
+        "body": null,
+        "communication": "MS7 → MS6 par Feign pour top/résolveurs"
+      },
+      {
+        "ms": "MS7",
+        "compte": "organisateur-demo",
+        "method": "POST",
+        "url": "/api/recrutements",
+        "body": {
+          "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
+          "userId": "06d7c88b-c339-4163-a479-a1489769307b",
+          "hackathonId": "$hackathonId"
+        },
+        "conserver": "id → $candidatureId",
+        "communication": "MongoDB, puis MS7 → MS1 → SMTP Mailpit ; reprise automatique en cas de panne"
+      },
+      {
+        "ms": "MS7",
+        "compte": "organisateur-demo",
+        "method": "GET",
+        "url": "/api/recrutements/$candidatureId",
+        "body": null,
+        "verification": "CONTACTE et dateContact renseignée ; email visible dans Mailpit"
+      }
+    ]
+  },
+  "testsMS5Independants": [
+    {
+      "method": "POST",
+      "url": "/api/executions/evaluate",
+      "compte": "execution-demo",
+      "body": {
+        "langage": "PYTHON",
+        "code": "a,b=map(int,input().split())\nprint(a+b)",
+        "tests": [
+          {
+            "id": "somme",
+            "input": "2 3",
+            "output": "5",
+            "poids": 1
+          }
+        ]
+      },
+      "verification": "ACCEPTED 100 %, aucune écriture MySQL"
+    },
+    {
+      "method": "POST",
+      "url": "/api/executions/evaluate/5",
+      "compte": "execution-demo",
+      "body": {
+        "langage": "PYTHON",
+        "code": "a,b=map(int,input().split())\nprint(a+b)"
+      },
+      "communication": "Feign MS5 → MS3 seul"
+    },
+    {
+      "method": "POST",
+      "url": "/api/executions/requests",
+      "compte": "execution-demo",
+      "body": {
+        "soumissionId": "$soumissionIdReelMS4"
+      },
+      "communication": "Publisher RabbitMQ → consumer MS5 → Feign MS4/MS3 → score MS6",
+      "attention": "202 confirme la publication. Une soumission déjà exécutée ne sera pas rejouée. Utiliser une soumission réelle, pas une chaîne d’exemple."
+    }
+  ],
+  "infrastructure": {
+    "eureka": "GET /api/platform/services",
+    "health": "GET /api/platform/health/{service}",
+    "rabbitmq": "http://localhost:15672 — execution.requests, execution.notifications, execution.failed, problemes.events, classements.events",
+    "smtp": "http://localhost:8025 — capture locale uniquement",
+    "simulation": "http://localhost:3000 — relecture visuelle, sans nouvelle écriture"
+  }
+}

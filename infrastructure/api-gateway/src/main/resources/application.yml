@@ -10,7 +10,7 @@ spring:
     gateway:
       discovery:
         locator:
-          enabled: true
+          enabled: false
           lower-case-service-id: true
 
       routes:
@@ -47,6 +47,13 @@ spring:
           predicates:
             - Path=/api/problemes/**
 
+        - id: probleme-service-openapi
+          uri: lb://probleme-service
+          predicates:
+            - Path=/probleme-service/v3/api-docs,/probleme-service/v3/api-docs/**
+          filters:
+            - RewritePath=/probleme-service/(?<segment>.*), /$\{segment}
+
         # SOUMISSION SERVICE
         - id: soumission-service
           uri: lb://soumission-service
@@ -54,6 +61,13 @@ spring:
             - Path=/api/soumissions/**
 
         # EXECUTION SERVICE HEALTH
+        - id: soumission-service-openapi
+          uri: lb://soumission-service
+          predicates:
+            - Path=/soumission-service/v3/api-docs,/soumission-service/v3/api-docs/**
+          filters:
+            - RewritePath=/soumission-service/(?<segment>.*), /$\{segment}
+
         - id: execution-service-health
           uri: lb://EXECUTION-SERVICE
           predicates:
@@ -146,23 +160,32 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     disable-swagger-default-url: true
+    urls-primary-name: Application complète
+    doc-expansion: none
+    display-request-duration: true
+    filter: true
+    oauth2-redirect-url: http://localhost:8080/webjars/swagger-ui/oauth2-redirect.html
+    oauth:
+      client-id: challengehub-swagger
+      use-pkce-with-authorization-code-grant: true
+      additional-query-string-params:
+        prompt: login
     urls:
+      - name: Application complète
+        url: /openapi/application.json
+      - name: MS1 - Utilisateurs
+        url: /user-service/v3/api-docs
+      - name: MS2 - Hackathons
+        url: /hackathon-service/v3/api-docs
+      - name: MS3 - Problèmes
+        url: /probleme-service/v3/api-docs
+      - name: MS4 - Soumissions
+        url: /soumission-service/v3/api-docs
+      - name: MS5 - Exécution
+        url: /execution-service/openapi.json
       - name: MS6 - Classement
         url: /classement-service/openapi.json
-
-      - name: MS1 - User Service
-        url: /user-service/v3/api-docs
-
-      - name: MS2 - Hackathon Service
-        url: /hackathon-service/v3/api-docs
-
-      - name: MS3 - Probleme Service
-        url: /probleme-service/v3/api-docs
-
-      - name: MS5 - Execution Service
-        url: /execution-service/openapi.json
-
-      - name: Talent Service (MS7)
+      - name: MS7 - Talent
         url: /talent-service/v3/api-docs
 
 # ACTUATOR

@@ -142,3 +142,50 @@ set `MS5_FEIGN_PROFILE=ms3-keycloak` and
 `MS5_MS3_CLIENT_SECRET=dev-only-execution-feign-2026`. The Compose default
 profile is `default`; without the profile override, that OAuth2 registration
 is not activated.
+
+## MS7 Talent
+
+MS7 validates audience `talent-service`. The exported `classement-service` account
+has this audience for participation delivery. `talent-swagger` is a public PKCE
+client for Swagger at localhost:8087 (no client secret). For owner access, set the
+Keycloak user attribute `ms1_user_id` to the user's UUID from MS1; the dedicated
+string mapper preserves the older numeric claims used by other services.
+See [the MS7 test walkthrough](../../backend/ms7-talent/README.md).
+Existing realms require applying the new client/mappers; startup import does not
+update an already existing realm.
+
+## MS5 Swagger
+
+`execution-swagger` is a public Authorization Code + PKCE client for
+http://localhost:8085/docs. Its default scopes include `basic` (required to emit
+`sub` on current Keycloak), `roles` and an `execution-service` audience mapper.
+Role `EXECUTION_OPERATOR` permits the MS5 test and administration routes without
+assigning realm `ADMIN`. The local `execution-demo` password is stored only in the
+ignored `infrastructure/.env` as `MS5_SWAGGER_DEMO_PASSWORD`; the realm export does
+not contain that account or its password. Compose now enables MS5 JWT validation
+by default.
+
+## Identités métier et communications MS2/MS3/MS6/MS7
+
+Le profil utilisateur déclaré dans `user-profile.json` et le composant
+`declarative-user-profile` du realm exporté définissent `user_id` numérique et
+`ms1_user_id` UUID comme attributs **éditables uniquement par admin**. Le scope
+`user-id-claims` les transmet. Ils ne doivent jamais devenir modifiables depuis
+le formulaire de profil d’un utilisateur.
+
+`execution-swagger` dispose des audiences MS2/MS3/MS5/MS6/MS7 et de retours OAuth
+localhost pour les Swagger correspondants. Les droits restent limités par les
+rôles. Les comptes locaux `organisateur-demo` et `candidat-demo` ont des profils
+MS1 réels ; leurs mots de passe sont stockés seulement dans le `.env` ignoré.
+Le realm exporté ne contient pas ces mots de passe locaux. Voir le
+[parcours complet](../../documentation/technical/communications-completes-swagger.md).
+
+## Swagger global à rôles restreints
+
+Le client public `challengehub-swagger` utilise PKCE S256 et le seul retour
+`http://localhost:8080/webjars/swagger-ui/oauth2-redirect.html`.
+`fullScopeAllowed=false` ; les scope mappings autorisent uniquement les rôles
+PARTICIPANT, ORGANISATEUR et EXECUTION_OPERATOR déjà détenus par l’utilisateur.
+Aucun rôle ADMIN ou rôle de service n’est émis et aucun rôle utilisateur n’est
+ajouté. Les audiences sont limitées aux validateurs MS2/MS3/MS5/MS6/MS7.
+Voir le [guide global](../../documentation/technical/swagger-global.md).

@@ -103,3 +103,10 @@ Houssein Barbirou · Youssef Ben Othmen · Mahdi Abidi · Mayssoun Miaadi · Was
 ## Contribuer
 
 La documentation est maintenue avec le code. Pour tout nouveau service, décrire sa responsabilité, son contrat d'API et sa configuration. Les modifications passent par une pull request.
+
+## Swagger de toute l’application
+
+Ouvrir **http://localhost:8080/swagger-ui.html**, vue **Application complète** :
+les sept MS, leurs opérations et communications sont réunis. Le groupe
+**00 · Parcours et infrastructure** fournit les étapes, JSON et vérifications.
+Voir le [guide Swagger global](documentation/technical/swagger-global.md).
