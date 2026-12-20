@@ -4,6 +4,7 @@ from typing import Awaitable, Callable
 
 from sqlalchemy.orm import Session
 
+from app.clients.ms2_hackathons import HackathonsClient
 from app.clients.ms3_problemes import ProblemesClient
 from app.clients.ms4_soumissions import SoumissionsClient
 from app.clients.ms6_classement import ClassementClient
@@ -21,3 +22,5 @@ class Container:
     ms6: ClassementClient
     executor: CodeExecutor
     publish_execution: Callable[[ExecutionRequest], Awaitable[None]] | None = None
+    ms2: HackathonsClient | None = None
+    publish_notification: Callable[[dict], Awaitable[None]] | None = None

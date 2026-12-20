@@ -30,7 +30,7 @@ mysql -u root -p -e "CREATE DATABASE execution_db CHARACTER SET utf8mb4 COLLATE 
 alembic upgrade head
 ```
 
-Compose applique les migrations de MS5 au démarrage. La migration `0002` ajoute la note et la date de suppression logique aux exécutions existantes.
+Compose applique les migrations de MS5 au démarrage. La migration `0002` ajoute la note et la date de suppression logique ; `0003` ajoute l’outbox de notifications MS4/RabbitMQ.
 
 Construire l'image de sandbox avant le lancement local :
 
@@ -102,7 +102,7 @@ Le consommateur démarre quand `RABBITMQ_URL` est défini. Le profil Compose `se
 
 ### Contrôle d'accès Keycloak
 
-Pour activer la vérification JWT, définir `KEYCLOAK_ISSUER` en local ou `MS5_KEYCLOAK_ISSUER` dans Compose. Le jeton doit être signé par le realm RS256 configuré et contenir l'audience `execution-service` (via un mapper d'audience Keycloak). Les rôles du realm contrôlent l'accès. `MS4` peut déclencher une exécution par HTTP, et `ADMIN` peut appeler les routes métier. Un participant peut lire un résultat quand MS4 renvoie `participantKeycloakId` égal au `sub` de son jeton. Sans ce champ, la lecture est refusée. Les routes de santé restent publiques. En local, un issuer vide permet de tester l'API seule.
+Compose active la vérification JWT par défaut. Pour configurer un autre issuer, définir `KEYCLOAK_ISSUER` en local ou `MS5_KEYCLOAK_ISSUER` dans Compose. Le jeton doit être signé par le realm RS256 configuré et contenir l'audience `execution-service` (via un mapper d'audience Keycloak). Les rôles du realm contrôlent l'accès. `MS4` peut déclencher une exécution par HTTP, et `ADMIN` ou `EXECUTION_OPERATOR` peut appeler les routes métier. Un participant peut lire un résultat quand MS4 renvoie `participantKeycloakId` égal au `sub` de son jeton. Sans ce champ, la lecture est refusée. Les routes de santé restent publiques. En local, un issuer vide permet de tester l'API seule.
 
 ## Tests
 
@@ -127,3 +127,94 @@ MS6 utilise CLASSEMENT_INTERNAL_TOKEN pour recevoir les scores via X-Internal-To
 ### Démonstration automatique MS3 → MS5 → MS6
 
 Dans Swagger, POST /api/executions/evaluate/{probleme_id}/score accepte code, langage, hackathonId et equipeId. soumissionId est facultatif et sera généré. L’appel récupère le problème et ses tests dans MS3, persiste le résultat puis transmet le score à MS6. La réponse inclut soumissionId, les résultats avec sorties cachées masquées, et scoreTransmis. Si MS6 est indisponible, le planificateur retente l’envoi. Un soumissionId déjà utilisé renvoie 409. Cette démonstration utilise les droits administrateur quand JWT est activé, et crée directement une exécution sans passer par MS4. Elle modifie le classement de l’équipe choisie.
+
+## Parcours Swagger : Feign, RabbitMQ, Keycloak et notifications
+
+Ouvrir http://localhost:8085/docs. Les groupes numérotés suivent l’ordre de test.
+**Authorize → KeycloakLogin** ouvre la connexion Keycloak (client public
+`execution-swagger`, Authorization Code + PKCE). Localement, le compte
+`execution-demo` porte uniquement le rôle `EXECUTION_OPERATOR` ; son mot de passe
+est dans `infrastructure/.env`, clé `MS5_SWAGGER_DEMO_PASSWORD`. Aucun secret OAuth
+n’est à saisir. Un Bearer JWT existant ADMIN/EXECUTION_OPERATOR fonctionne aussi.
+Les nouveaux clients/mappers sont appliqués au realm local ; le realm exporté
+contient la définition pour les installations neuves, sans le compte/mot de passe local.
+
+| Groupe | Route | Services distants et effet |
+| --- | --- | --- |
+| 01 — local | `POST /api/executions/evaluate` | Aucun MS, code + tests dans le corps, pas de persistance |
+| 02 — un MS | `GET /api/executions/communications/hackathons/{id}` | MS2 seulement, lecture du hackathon via Feign/Eureka |
+| 02 — un MS | `POST /api/executions/evaluate/{problemeId}` | MS3 seulement, code exécuté avec ses tests ; sorties cachées masquées |
+| 03 — plusieurs MS | `GET /api/executions/communications/hackathons/{id}/classement` | MS2 puis MS6, lecture sans écriture |
+| 03 — plusieurs MS | `POST /api/executions/evaluate/{problemeId}/score` | MS3 puis MS6, résultat MySQL et score transmis automatiquement |
+| 04 — complet | `POST /api/executions` | Lit le code de MS4, les tests MS3, notifie MS4 et transmet le score MS6 |
+| 05 — asynchrone | `POST /api/executions/requests` | Publisher RabbitMQ → consumer MS5 → même flux complet via Feign |
+| 06 — suivi | `GET /api/executions/{soumissionId}` | Verdict, tests masqués et `scoreTransmis` |
+| 06 — notifications | `GET /api/executions/communications/notifications?soumissionId=...` | Outbox MS4 et RabbitMQ : destination, tentatives, succès/en attente |
+
+**JSON local, sans autre MS :**
+
+```json
+{"langage":"PYTHON","code":"a,b=map(int,input().split())\nprint(a+b)","tests":[{"id":"somme","input":"2 3","output":"5","poids":1}]}
+```
+
+**JSON MS3 seul**, sur `evaluate/2` si le problème 2 est bien une somme :
+
+```json
+{"langage":"PYTHON","code":"a,b=map(int,input().split())\nprint(a+b)"}
+```
+
+**JSON MS3 + MS6**, sur `evaluate/2/score` :
+
+```json
+{"hackathonId":1,"equipeId":901,"langage":"PYTHON","code":"a,b=map(int,input().split())\nprint(a+b)"}
+```
+
+Adapter les identifiants aux données réelles. Omettre `soumissionId` pour en générer
+un à chaque essai. Cette route ne crée pas de soumission dans MS4. Elle ne vérifie
+pas l’inscription d’équipe dans MS2 : le flux normal de soumission assure ce contrôle
+côté MS4. Les routes de lecture MS2/MS6 ne créent aucune donnée.
+
+**JSON flux complet Feign ou RabbitMQ :**
+
+```json
+{"soumissionId":"ID_REEL_MS4"}
+```
+
+Utiliser deux soumissions différentes pour comparer les deux modes : une soumission
+n’est exécutée qu’une fois. Un `202` RabbitMQ confirme la publication, pas une
+exécution réussie. Un identifiant inexistant sera rejeté pendant le traitement.
+La création normale d’une soumission dans MS4 reste dépendante des endpoints
+inscriptions/membres de MS2 ; leur absence n’est pas corrigée par MS5.
+
+### Notification et reprise
+
+Les statuts MS4 (`EXÉCUTÉE` ou `ERREUR`) et l’événement de fin sont enregistrés dans
+`execution_notifications` dans la même transaction que le résultat/erreur.
+La tâche planifiée réessaie les notifications non envoyées et les scores MS6.
+Le token interne vers MS4 reste géré par le client Feign existant.
+
+RabbitMQ : exchange **topic** `challengehub.executions`, routing keys
+`execution.completed` / `execution.failed`, queue durable `execution.notifications`.
+Le message contient `eventId`, les identifiants métier, verdict et pourcentage ;
+il ne contient ni code, ni entrée/sortie de test. `envoyee=true` confirme
+l’acceptation par RabbitMQ, pas la lecture par une application externe. Les
+consommateurs doivent dédupliquer avec `eventId` : une panne après publication et
+avant commit peut entraîner un doublon. MS5 n’envoie pas d’email ; les notifications
+ici sont le statut MS4 et les événements RabbitMQ.
+
+Dans l’interface RabbitMQ http://localhost:15672, regarder `execution.requests`,
+`execution.failed` et `execution.notifications`. Ne pas purger une queue pour tester.
+
+```sh
+docker compose -f infrastructure/docker-compose.yml --profile services up -d --build execution-feign execution-service
+docker compose -f infrastructure/docker-compose.yml run --rm --no-deps execution-service python -m pytest -q
+```
+
+Aucun changement MS4 n’est nécessaire pour ces ajouts MS5.
+
+## Voir les écritures dans les bases
+
+`GET /api/executions` accepte maintenant aussi `soumissionId` et `hackathonId`.
+Chaque réponse expose la clé MySQL `executionId`, les identifiants du contexte et
+`creeLe`. `GET /api/executions/{soumissionId}/soumission` lit la source dans MS4 via
+Feign sans le modifier. Voir le [parcours avant/après multi-services](../../documentation/technical/verification-donnees-swagger.md).

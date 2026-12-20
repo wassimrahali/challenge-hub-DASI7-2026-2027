@@ -16,3 +16,7 @@ class ClassementClient(BaseClient):
         """POST /api/classements/scores (interne)."""
         body = payload.model_dump(mode="json", by_alias=True)
         await self._request("POST", "/api/classements/scores", json=body)
+
+    async def get_ranking(self, hackathon_id: str) -> list[dict]:
+        response = await self._request("GET", f"/api/classements/{hackathon_id}")
+        return response.json()

@@ -37,8 +37,11 @@ router = APIRouter(prefix="/api/executions")
     status_code=202,
     dependencies=[Depends(require_submission_service)],
     response_model=ExecutionAccepted,
-    tags=["Évaluation MS5 avec microservices"],
-    summary="Lancer et évaluer une soumission via MS4, MS3 et MS6",
+    tags=["04 · Feign — flux complet MS4, MS3, MS6"],
+    summary="Feign : exécuter une soumission existante (MS4 → MS3 → MS6)",
+    description="Utiliser un soumissionId réel de MS4. Lit son code et son contexte, récupère les tests de MS3, "
+    "enregistre le résultat, notifie MS4 par PATCH avec token interne puis transmet le score à MS6. "
+    "Réponse 202 : lire ensuite GET /api/executions/{soumissionId}. Statut et événements RabbitMQ bénéficient d’une reprise durable.",
     responses={
         400: {"model": ErrorResponse, "description": "Corps invalide"},
         404: {"model": ErrorResponse, "description": "Soumission inconnue de MS4"},
@@ -65,8 +68,12 @@ async def lancer_execution(
     status_code=202,
     dependencies=[Depends(require_submission_service)],
     response_model=ExecutionAccepted,
-    tags=["Évaluation MS5 avec microservices"],
-    summary="Publier une demande d’exécution sur RabbitMQ",
+    tags=["05 · RabbitMQ — flux asynchrone"],
+    summary="RabbitMQ → MS5 → MS4, MS3, MS6 : publier une soumission",
+    description="Corps : soumissionId réel de MS4. Le 202 confirme la publication dans execution.requests, "
+    "pas la fin du traitement. Le consumer lit MS4 et MS3 via Feign, exécute, notifie le statut MS4 "
+    "et transmet le score MS6. Consulter le résultat et /communications/notifications. "
+    "Les messages invalides/échoués sont dirigés vers execution.failed après une rediffusion.",
 )
 async def publier_execution(
     body: ExecutionRequest,
@@ -83,7 +90,7 @@ async def publier_execution(
     "/evaluate",
     dependencies=[Depends(require_operator)],
     response_model=EvaluationOut,
-    tags=["Évaluation MS5 seule"],
+    tags=["01 · MS5 seul — code et tests fournis"],
     summary="Évaluer du code avec des tests fournis directement (sans MS3/MS4/MS6)",
 )
 async def evaluer_code(
@@ -126,7 +133,7 @@ async def evaluer_code(
     "/evaluate/{probleme_id}",
     dependencies=[Depends(require_operator)],
     response_model=ProblemEvaluationOut,
-    tags=["Évaluation MS5 avec microservices"],
+    tags=["02 · Feign — un seul microservice"],
     summary="Évaluer du code avec les cas de test de MS3",
     description="Récupère les cas de test de MS3, exécute le code et renvoie le résultat. "
     "La réponse masque l’identifiant et la sortie des cas cachés.",
@@ -170,7 +177,7 @@ async def evaluer_probleme(
     "/evaluate/{probleme_id}/score",
     dependencies=[Depends(require_operator)],
     response_model=ExecutionOut,
-    tags=["Évaluation MS5 avec microservices"],
+    tags=["03 · Feign — plusieurs microservices"],
     summary="MS3 → MS5 → MS6 : évaluer et transmettre le score",
     description="Lit le problème et ses cas dans MS3, enregistre l’exécution et transmet "
     "le score à MS6. Un score non transmis est conservé pour le planificateur de reprise. "
@@ -211,10 +218,15 @@ async def evaluer_et_classer(
     "",
     dependencies=[Depends(require_operator)],
     response_model=list[ExecutionOut],
-    tags=["Résultats et historique"],
-    summary="Lister les exécutions avec filtres et pagination",
+    tags=["06 · Résultats et notifications"],
+    summary="Base MySQL : lister les exécutions enregistrées",
+    description="Lecture des lignes persistées dans executions et resultat_tests. Filtrer par soumissionId, "
+    "hackathonId, problemeId, equipeId ou statut. executionId est la clé locale MySQL ; soumissionId relie MS4 et MS6. "
+    "Les cas cachés restent masqués. L’évaluation locale /evaluate n’enregistre pas de ligne.",
 )
 def lister_executions(
+    soumission_id: str | None = Query(default=None, alias="soumissionId", min_length=1, max_length=64),
+    hackathon_id: str | None = Query(default=None, alias="hackathonId", min_length=1, max_length=64),
     probleme_id: str | None = Query(default=None, alias="problemeId", min_length=1, max_length=64),
     equipe_id: str | None = Query(default=None, alias="equipeId", min_length=1, max_length=64),
     statut: StatutExecution | None = Query(default=None),
@@ -223,6 +235,7 @@ def lister_executions(
     service: ExecutionService = Depends(get_execution_service),
 ) -> list[ExecutionOut]:
     executions = service.repo.list_executions(
+        soumission_id=soumission_id, hackathon_id=hackathon_id,
         probleme_id=probleme_id,
         equipe_id=equipe_id,
         statut=statut,
@@ -236,7 +249,7 @@ def lister_executions(
     "/meilleures",
     dependencies=[Depends(require_operator)],
     response_model=list[ExecutionOut],
-    tags=["Résultats et historique"],
+    tags=["06 · Résultats et notifications"],
     summary="Meilleure exécution terminée par équipe pour un problème",
 )
 def lire_meilleures_executions(
@@ -250,8 +263,9 @@ def lire_meilleures_executions(
 @router.get(
     "/{soumission_id}",
     response_model=ExecutionOut,
-    tags=["Résultats et historique"],
-    summary="Verdict, pourcentage et résultat par test",
+    tags=["06 · Résultats et notifications"],
+    summary="Base MySQL : lire l’exécution par soumissionId",
+    description="Lecture du résultat persisté. Le même soumissionId permet de lire MS4 via la route /soumission et de rechercher le meilleur score MS6.",
     responses={404: {"model": ErrorResponse, "description": "Aucune exécution pour cette soumission"}},
 )
 async def lire_execution(
@@ -262,7 +276,7 @@ async def lire_execution(
     execution = service.repo.get_by_soumission(soumission_id)
     if execution is None:
         raise NotFoundError(f"Aucune exécution pour la soumission {soumission_id}")
-    if claims is not None and not has_role(claims, "ADMIN"):
+    if claims is not None and not has_role(claims, "ADMIN", "EXECUTION_OPERATOR"):
         submission = await service.c.ms4.get_soumission(soumission_id)
         if submission.participant_keycloak_id != claims["sub"]:
             raise HTTPException(status_code=403, detail="Accès réservé au propriétaire")
@@ -274,7 +288,7 @@ async def lire_execution(
     "/{soumission_id}",
     response_model=ExecutionOut,
     dependencies=[Depends(require_operator)],
-    tags=["Résultats et historique"],
+    tags=["06 · Résultats et notifications"],
     summary="Modifier la note d’une exécution",
 )
 def modifier_execution(
@@ -289,7 +303,7 @@ def modifier_execution(
     "/{soumission_id}",
     status_code=204,
     dependencies=[Depends(require_operator)],
-    tags=["Résultats et historique"],
+    tags=["06 · Résultats et notifications"],
     summary="Archiver une exécution terminée ou en erreur",
 )
 def supprimer_execution(
@@ -298,3 +312,14 @@ def supprimer_execution(
 ) -> Response:
     service.archive(soumission_id)
     return Response(status_code=204)
+
+
+@router.get("/{soumission_id}/soumission", response_model=SoumissionDTO,
+            dependencies=[Depends(require_operator)], tags=["06 · Résultats et notifications"],
+            summary="MS5 → MS4 : afficher la soumission source liée à une exécution",
+            description="Vérifie d’abord l’existence de l’exécution MySQL, puis lit MS4 via Feign avec le token interne. "
+            "Retourne code, langage, statut, date de soumission et identifiants. La route /evaluate/{id}/score génère un identifiant local sans créer de soumission MS4 : cette lecture renverra alors 404.")
+async def lire_soumission_source(soumission_id: str, service: ExecutionService = Depends(get_execution_service)):
+    if service.repo.get_by_soumission(soumission_id) is None:
+        raise NotFoundError("Aucune exécution enregistrée pour cette soumission")
+    return await service.c.ms4.get_soumission(soumission_id)

@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     keycloak_audience: str = "execution-service"
 
     # Services appelés
+    ms2_url: str = "http://localhost:8082"
     ms3_url: str = "http://localhost:8083"
     ms4_url: str = "http://localhost:8084"
     ms6_url: str = "http://localhost:8086"
