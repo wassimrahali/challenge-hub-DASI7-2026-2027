@@ -11,8 +11,24 @@ spring:
     username: ${POSTGRES_USER:postgres}
     password: ${POSTGRES_PASSWORD:postgres}
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: update
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # In Docker: KEYCLOAK_JWK_URI=http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
+          jwk-set-uri: ${KEYCLOAK_JWK_URI:http://localhost:8180/realms/challengehub/protocol/openid-connect/certs}
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connectTimeout: 2000
+            readTimeout: 3000
 
 eureka:
   client:
@@ -23,4 +39,28 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        ignoreExceptions:
+          - feign.FeignException$NotFound
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 4s
+
+# Logical Eureka name of MS1 (user service)
+ms1:
+  service-name: ${MS1_SERVICE_NAME:user-service}
+
+ms2:
+  organizer-check:
+    # true: the MS1 user's email must equal the email claim of the caller's JWT
+    match-email: ${MS2_MATCH_EMAIL:true}
