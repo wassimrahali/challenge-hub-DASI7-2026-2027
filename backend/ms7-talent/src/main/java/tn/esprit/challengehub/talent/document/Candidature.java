@@ -13,16 +13,22 @@ public class Candidature {
     @Id
     private String id;
 
-    private Long entrepriseId;
-    private Long userId;
+    private String entrepriseId;
+    private String userId;
     private Long hackathonId;
     private StatutCandidature statut;
     private LocalDateTime dateContact;
+    private boolean mailPending;
+    private LocalDateTime mailNextAttempt;
+    private LocalDateTime mailLockedUntil;
+    private int mailAttempts;
+    public void scheduleMail() { mailPending=true; mailNextAttempt=LocalDateTime.now(); dateContact=null; }
+    public int getMailAttempts() { return mailAttempts; }
 
     public Candidature() {
     }
 
-    public Candidature(Long entrepriseId, Long userId, Long hackathonId) {
+    public Candidature(String entrepriseId, String userId, Long hackathonId) {
         this.entrepriseId = entrepriseId;
         this.userId = userId;
         this.hackathonId = hackathonId;
@@ -34,11 +40,11 @@ public class Candidature {
         return id;
     }
 
-    public Long getEntrepriseId() {
+    public String getEntrepriseId() {
         return entrepriseId;
     }
 
-    public Long getUserId() {
+    public String getUserId() {
         return userId;
     }
 

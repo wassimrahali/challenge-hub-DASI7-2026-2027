@@ -40,4 +40,14 @@ Pour envoyer manuellement un score de test via POST /api/classements/scores, Aut
 
 Adapter les identifiants au problème existant. Pour un problème à 100 points, l’équipe obtient 50 points. Refaire l’appel avec pourcentage=25 et un autre soumissionId conserve les 50 points, puis pourcentage=100 augmente le total à 100. Chaque appel vérifie les points du problème auprès de MS3.
 
-POST /api/classements/{hackathonId}/validation ne prend aucun JSON. Utiliser un JWT ADMIN ou ORGANISATEUR de l’audience classement-service. MS2 doit fournir le statut CLOTURE, puis les membres via GET /api/equipes/{equipeId}/membres. MS2 actuel ne possède pas cette route : le scénario réel s’arrête à ce blocage. Quand elle sera disponible, les participations seront transmises automatiquement à MS7. Le jeton interne de score ne donne pas les droits de validation. Une fois validé, le classement est figé.
+POST /api/classements/{hackathonId}/validation ne prend aucun JSON. Utiliser un JWT ADMIN ou ORGANISATEUR de l’audience classement-service. MS2 doit fournir le statut CLOTURE, puis les membres via GET /api/equipes/{equipeId}/membres. Les contrats MS2 sont maintenant implémentés : MS6 vérifie aussi l’équipe et son inscription. Les participations sont transmises automatiquement à MS7 via une outbox PostgreSQL et un JWT MS6. Le jeton interne de score ne donne pas les droits de validation. Une fois validé, le classement est figé.
+
+## Consulter les données enregistrées
+
+- `GET /api/classements` : hackathons ayant un classement en base et nombres de scores/équipes.
+- `GET /api/classements/scores` : meilleurs scores persistés, filtres `hackathonId`, `equipeId`, `problemeId`, `soumissionId`, `limit` et `offset`. JWT avec audience `classement-service` et rôle ADMIN, ORGANISATEUR, MS5 ou EXECUTION_OPERATOR requis.
+- `GET /api/classements/{hackathonId}` : agrégat des points et rangs.
+
+Swagger propose une connexion PKCE `keycloak-login`, client public `execution-swagger`.
+Une tentative moins bonne ou égale ne remplace pas la soumission retenue dans MS6.
+Voir le [parcours avant/après](../../documentation/technical/verification-donnees-swagger.md).

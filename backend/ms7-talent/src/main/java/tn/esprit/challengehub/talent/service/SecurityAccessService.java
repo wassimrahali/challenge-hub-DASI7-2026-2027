@@ -6,8 +6,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Service;
 import tn.esprit.challengehub.talent.document.Portfolio;
 
-import java.util.Map;
-import java.util.Optional;
 
 @Service
 public class SecurityAccessService {
@@ -18,7 +16,7 @@ public class SecurityAccessService {
                 || (portfolio.isVisible() && isRecruiter(authentication));
     }
 
-    public boolean isOwnerOrAdmin(Authentication authentication, Long userId) {
+    public boolean isOwnerOrAdmin(Authentication authentication, String userId) {
         return isAdmin(authentication) || isOwner(authentication, userId);
     }
 
@@ -26,7 +24,7 @@ public class SecurityAccessService {
         return isAdmin(authentication) || hasAuthority(authentication, "ROLE_ORGANISATEUR");
     }
 
-    public boolean canRecruitForEnterprise(Authentication authentication, Long entrepriseId) {
+    public boolean canRecruitForEnterprise(Authentication authentication, String entrepriseId) {
         return isAdmin(authentication)
                 || (hasAuthority(authentication, "ROLE_ORGANISATEUR")
                 && isOwner(authentication, entrepriseId));
@@ -34,8 +32,7 @@ public class SecurityAccessService {
 
     public boolean isInternalServiceOrAdmin(Authentication authentication) {
         return isAdmin(authentication)
-                || hasAuthority(authentication, "ROLE_MS6")
-                || hasAuthority(authentication, "SCOPE_internal");
+                || hasAuthority(authentication, "ROLE_MS6");
     }
 
     private boolean isAdmin(Authentication authentication) {
@@ -46,33 +43,17 @@ public class SecurityAccessService {
         return hasAuthority(authentication, "ROLE_ORGANISATEUR");
     }
 
-    private boolean isOwner(Authentication authentication, Long userId) {
+    private boolean isOwner(Authentication authentication, String userId) {
         if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)) {
             return false;
         }
-        return extractUserId(jwtAuthentication).map(userId::equals).orElse(false);
-    }
-
-    private Optional<Long> extractUserId(JwtAuthenticationToken authentication) {
-        Map<String, Object> claims = authentication.getToken().getClaims();
-        for (String claim : new String[]{"userId", "user_id", "id"}) {
-            Object value = claims.get(claim);
-            if (value instanceof Number number) {
-                return Optional.of(number.longValue());
-            }
-            if (value instanceof String text) {
-                try {
-                    return Optional.of(Long.parseLong(text));
-                } catch (NumberFormatException ignored) {
-                    return Optional.empty();
-                }
-            }
+        var token=jwtAuthentication.getToken();
+        if(userId.equals(token.getSubject())) return true;
+        for (String claim : new String[]{"ms1_user_id", "userId", "user_id"}) {
+            Object appId=token.getClaims().get(claim);
+            if(appId!=null && userId.equals(String.valueOf(appId))) return true;
         }
-        try {
-            return Optional.of(Long.parseLong(authentication.getToken().getSubject()));
-        } catch (NumberFormatException | NullPointerException ignored) {
-            return Optional.empty();
-        }
+        return false;
     }
 
     private boolean hasAuthority(Authentication authentication, String expected) {

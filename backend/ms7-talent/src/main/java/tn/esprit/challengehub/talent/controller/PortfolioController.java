@@ -1,5 +1,6 @@
 package tn.esprit.challengehub.talent.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
@@ -34,9 +35,10 @@ public class PortfolioController {
         this.securityAccessService = securityAccessService;
     }
 
+    @Operation(summary="Lire un portfolio : propriétaire, ADMIN ou recruteur si visible")
     @GetMapping("/{userId}")
     public Portfolio getPortfolio(
-            @PathVariable("userId") @Positive Long userId,
+            @PathVariable("userId") @jakarta.validation.constraints.NotBlank String userId,
             Authentication authentication) {
         Portfolio portfolio = portfolioService.getPortfolio(userId);
         if (!securityAccessService.canViewPortfolio(authentication, portfolio)) {
@@ -45,9 +47,37 @@ public class PortfolioController {
         return portfolio;
     }
 
+    @Operation(summary="Créer le portfolio du propriétaire, privé par défaut")
+    @PostMapping("/{userId}")
+    public Portfolio create(@PathVariable @jakarta.validation.constraints.NotBlank String userId, Authentication authentication) {
+        checkOwner(authentication,userId);
+        return portfolioService.create(userId);
+    }
+
+    @Operation(summary="Modifier badges et compétences du propriétaire")
+    @PatchMapping("/{userId}")
+    public Portfolio update(@PathVariable @jakarta.validation.constraints.NotBlank String userId,
+            @Valid @RequestBody tn.esprit.challengehub.talent.dto.PortfolioUpdate request,Authentication authentication) {
+        checkOwner(authentication,userId);
+        return portfolioService.update(userId,request);
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable @jakarta.validation.constraints.NotBlank String userId,Authentication authentication) {
+        checkOwner(authentication,userId);
+        portfolioService.delete(userId);
+    }
+
+    private void checkOwner(Authentication authentication,String userId) {
+        if(!securityAccessService.isOwnerOrAdmin(authentication,userId))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Accès réservé au propriétaire");
+    }
+
+    @Operation(summary="Choisir la visibilité aux recruteurs")
     @PatchMapping("/{userId}/visibilite")
     public Portfolio updateVisibility(
-            @PathVariable("userId") @Positive Long userId,
+            @PathVariable("userId") @jakarta.validation.constraints.NotBlank String userId,
             @Valid @RequestBody VisibiliteRequest request,
             Authentication authentication) {
         if (!securityAccessService.isOwnerOrAdmin(authentication, userId)) {
@@ -56,6 +86,7 @@ public class PortfolioController {
         return portfolioService.setVisibility(userId, request.visible());
     }
 
+    @Operation(summary="MS6 → MS7 : enregistrer une participation validée (rôle MS6 ou ADMIN)")
     @PostMapping("/participations")
     @ResponseStatus(HttpStatus.OK)
     public Portfolio addParticipation(

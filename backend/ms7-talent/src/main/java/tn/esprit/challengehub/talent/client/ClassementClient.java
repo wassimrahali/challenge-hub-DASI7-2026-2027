@@ -10,6 +10,11 @@ import java.util.List;
 @FeignClient(name = "classement-service", path = "/api/classements")
 public interface ClassementClient {
 
+    @GetMapping("/{hackathonId}")
+    List<Ranking> getClassement(@PathVariable("hackathonId") Long hackathonId);
+
+    record Ranking(String equipeId, int rang, double totalPoints) {}
+
     @GetMapping("/{hackathonId}/resolveurs")
     List<Long> getEquipesResolveuses(
             @PathVariable("hackathonId") Long hackathonId,

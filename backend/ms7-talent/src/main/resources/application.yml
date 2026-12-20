@@ -22,6 +22,9 @@ spring:
     properties:
       mail:
         smtp:
+          connectiontimeout: 3000
+          timeout: 3000
+          writetimeout: 3000
           auth: ${SMTP_AUTH:false}
           starttls:
             enable: ${SMTP_STARTTLS:false}
@@ -30,6 +33,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/challengehub/protocol/openid-connect/certs}
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/challengehub}
 
 eureka:
@@ -59,3 +63,13 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     enabled: true
+    oauth:
+      client-id: talent-swagger
+      use-pkce-with-authorization-code-grant: true
+
+spring.cloud.openfeign.client.config.default.connect-timeout: 2000
+spring.cloud.openfeign.client.config.default.read-timeout: 3000
+
+# BASIC only: HTTP method, URL, response status and duration; no headers/bodies.
+spring.cloud.openfeign.client.config.default.logger-level: basic
+logging.level.tn.esprit.challengehub.talent.client: DEBUG

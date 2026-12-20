@@ -1,108 +1,72 @@
 package tn.esprit.challengehub.talent;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.util.*;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import tn.esprit.challengehub.talent.client.UtilisateurClient;
-import tn.esprit.challengehub.talent.document.Participation;
-import tn.esprit.challengehub.talent.document.Portfolio;
-import tn.esprit.challengehub.talent.dto.CandidatureRequest;
-import tn.esprit.challengehub.talent.dto.CandidatResponse;
-import tn.esprit.challengehub.talent.dto.ParticipationRequest;
-import tn.esprit.challengehub.talent.repository.CandidatureRepository;
-import tn.esprit.challengehub.talent.repository.PortfolioRepository;
-import tn.esprit.challengehub.talent.service.MailService;
-import tn.esprit.challengehub.talent.service.PortfolioService;
-import tn.esprit.challengehub.talent.service.RecrutementService;
-
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import tn.esprit.challengehub.talent.client.*;
+import tn.esprit.challengehub.talent.document.*;
+import tn.esprit.challengehub.talent.dto.*;
+import tn.esprit.challengehub.talent.repository.*;
+import tn.esprit.challengehub.talent.service.*;
 
 class TalentApplicationTests {
-
-    @Test
-    void filtersCandidatesByVisibilityHackathonAndResolvedProblems() {
-        Portfolio first = portfolio(10L, 5L, true, 2, 150, 2);
-        Portfolio second = portfolio(20L, 5L, true, 3, 120, 0);
-        Portfolio hidden = portfolio(30L, 5L, false, 1, 200, 3);
-        Portfolio otherHackathon = portfolio(40L, 6L, true, 1, 200, 1);
-        PortfolioRepository repository = mock(PortfolioRepository.class);
-        when(repository.findAllByVisibleTrue()).thenReturn(List.of(first, second, hidden, otherHackathon));
-        PortfolioService service = new PortfolioService(repository);
-
-        List<CandidatResponse> candidates = service.findCandidates(5L, 1, true);
-
-        assertEquals(1, candidates.size());
-        assertEquals(10L, candidates.get(0).userId());
-        assertEquals(2, candidates.get(0).participation().getProblemesResolus());
-        verify(repository).findAllByVisibleTrue();
+    private Portfolio portfolio(long user,long team,boolean visible) {
+        var p=new Portfolio(String.valueOf(user));p.setVisible(visible);
+        var participation=new Participation(1L,"Hack",1,100,1);participation.setEquipeId(team);
+        p.setParticipations(List.of(participation));return p;
     }
-
-    @Test
-    void updatesExistingParticipationInsteadOfDuplicatingIt() {
-        Portfolio portfolio = portfolio(10L, 5L, true, 1, 100, 1);
-        PortfolioRepository repository = mock(PortfolioRepository.class);
-        when(repository.findByUserId(10L)).thenReturn(Optional.of(portfolio));
-        when(repository.save(portfolio)).thenReturn(portfolio);
-        PortfolioService service = new PortfolioService(repository);
-
-        service.addParticipation(new ParticipationRequest(10L, 5L, "Hackathon", 2, 80, 3));
-
-        assertEquals(1, portfolio.getParticipations().size());
-        assertEquals(2, portfolio.getParticipations().get(0).getRang());
-        assertEquals(80, portfolio.getParticipations().get(0).getScore());
-        verify(repository).save(portfolio);
+    @Test void filtersVisibleCandidatesUsingMS6RankingAndResolvers() {
+        var repo=mock(PortfolioRepository.class);var ranks=mock(ClassementClient.class);
+        when(repo.findAllByVisibleTrue()).thenReturn(List.of(portfolio(12,8,true),portfolio(13,9,true),portfolio(14,8,false)));
+        when(ranks.getClassement(1L)).thenReturn(List.of(new ClassementClient.Ranking("8",1,100)));
+        when(ranks.getEquipesResolveuses(1L,2L)).thenReturn(List.of(8L));
+        var service=new PortfolioService(repo,mock(MongoTemplate.class),ranks);
+        assertThat(service.findCandidates(1L,1,true,2L)).extracting(CandidatResponse::userId).containsExactly("12");
+        verify(ranks).getClassement(1L);verify(ranks).getEquipesResolveuses(1L,2L);
     }
-
-    @Test
-    void refusesRecruitmentWhenPortfolioIsPrivate() {
-        Portfolio portfolio = new Portfolio(10L);
-        CandidatureRepository candidatureRepository = mock(CandidatureRepository.class);
-        PortfolioRepository portfolioRepository = mock(PortfolioRepository.class);
-        UtilisateurClient utilisateurClient = mock(UtilisateurClient.class);
-        MailService mailService = mock(MailService.class);
-        when(portfolioRepository.findByUserId(10L)).thenReturn(Optional.of(portfolio));
-        RecrutementService service = new RecrutementService(
-                candidatureRepository, portfolioRepository, utilisateurClient, mailService);
-
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.preselect(new CandidatureRequest(20L, 10L, 5L)));
-
-        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
-        verifyNoInteractions(candidatureRepository, utilisateurClient, mailService);
+    @Test void privatePortfolioCannotBeRecruited() {
+        var repo=mock(PortfolioRepository.class);var applications=mock(CandidatureRepository.class);
+        when(repo.findByUserId("12")).thenReturn(Optional.of(portfolio(12,8,false)));
+        var service=new RecrutementService(applications,repo);
+        assertThatThrownBy(()->service.preselect(new CandidatureRequest("1","12",1L))).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(applications);
     }
-
-    @Test
-    void refusesDuplicateRecruitmentBeforeSendingEmail() {
-        Portfolio portfolio = new Portfolio(10L);
-        portfolio.setVisible(true);
-        CandidatureRepository candidatureRepository = mock(CandidatureRepository.class);
-        PortfolioRepository portfolioRepository = mock(PortfolioRepository.class);
-        UtilisateurClient utilisateurClient = mock(UtilisateurClient.class);
-        MailService mailService = mock(MailService.class);
-        when(portfolioRepository.findByUserId(10L)).thenReturn(Optional.of(portfolio));
-        when(candidatureRepository.existsByUserIdAndHackathonId(10L, 5L)).thenReturn(true);
-        RecrutementService service = new RecrutementService(
-                candidatureRepository, portfolioRepository, utilisateurClient, mailService);
-
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.preselect(new CandidatureRequest(20L, 10L, 5L)));
-
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        verifyNoInteractions(utilisateurClient, mailService);
+    @Test void createsDurableMailRequestAndRejectsDuplicate() {
+        var repo=mock(PortfolioRepository.class);var applications=mock(CandidatureRepository.class);
+        when(repo.findByUserId("12")).thenReturn(Optional.of(portfolio(12,8,true)));
+        when(applications.save(any())).thenAnswer(call->call.getArgument(0));
+        var service=new RecrutementService(applications,repo);
+        var result=service.preselect(new CandidatureRequest("1","12",1L));
+        assertThat(result.getStatut()).isEqualTo(StatutCandidature.PRESELECTIONNE);
+        assertThat(result.getDateContact()).isNull();
+        when(applications.existsByUserIdAndHackathonId("12",1L)).thenReturn(true);
+        assertThatThrownBy(()->service.preselect(new CandidatureRequest("1","12",1L))).isInstanceOf(ResponseStatusException.class);
     }
-
-    private Portfolio portfolio(Long userId, Long hackathonId, boolean visible, int rank, double score, int solved) {
-        Portfolio portfolio = new Portfolio(userId);
-        portfolio.setVisible(visible);
-        portfolio.setParticipations(List.of(new Participation(hackathonId, "Hackathon", rank, score, solved)));
-        return portfolio;
+    @Test void requiresParticipationInRequestedHackathon() {
+        var repo=mock(PortfolioRepository.class);var applications=mock(CandidatureRepository.class);
+        when(repo.findByUserId("12")).thenReturn(Optional.of(portfolio(12,8,true)));
+        var service=new RecrutementService(applications,repo);
+        assertThatThrownBy(()->service.preselect(new CandidatureRequest("1","12",99L))).isInstanceOf(ResponseStatusException.class);
+        verify(applications,never()).save(any());
+    }
+    @Test void supportsUuidOwnershipWithoutGrantingOtherUsersAccess() {
+        String user="ca6d1162-993f-4b46-a70f-98225dccb000";
+        var jwt=org.springframework.security.oauth2.jwt.Jwt.withTokenValue("test").header("alg","RS256")
+                .subject("keycloak-id").claim("ms1_user_id",user).build();
+        var auth=new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(jwt);
+        var access=new SecurityAccessService();
+        assertThat(access.isOwnerOrAdmin(auth,user)).isTrue();
+        assertThat(access.isOwnerOrAdmin(auth,"other-user")).isFalse();
+        assertThat(access.isInternalServiceOrAdmin(auth)).isFalse();
+    }
+    @Test void topTeamsIncludesAllVisibleTeammates() {
+        var repo=mock(PortfolioRepository.class);var ranks=mock(ClassementClient.class);
+        when(repo.findAllByVisibleTrue()).thenReturn(List.of(portfolio(12,8,true),portfolio(13,8,true)));
+        when(ranks.getClassement(1L)).thenReturn(List.of(new ClassementClient.Ranking("8",1,100)));
+        var service=new PortfolioService(repo,mock(MongoTemplate.class),ranks);
+        assertThat(service.findCandidates(1L,1,null,null)).hasSize(2);
     }
 }

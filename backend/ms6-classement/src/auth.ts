@@ -16,6 +16,11 @@ export class Access {
       return payload;
     } catch { throw new UnauthorizedException(); }
   }
+  async readScores(authorization?: string) {
+    const claims=await this.claims(authorization);
+    if (!claims.realm_access?.roles?.some((role: string)=>['ADMIN','ORGANISATEUR','MS5','EXECUTION_OPERATOR'].includes(role)))
+      throw new ForbiddenException();
+  }
   async score(token?: string, authorization?: string) {
     if (token && process.env.CLASSEMENT_INTERNAL_TOKEN) {
       const supplied = Buffer.from(token), expected = Buffer.from(process.env.CLASSEMENT_INTERNAL_TOKEN);

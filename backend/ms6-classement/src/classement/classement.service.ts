@@ -51,6 +51,34 @@ export class ClassementService {
       WHERE hackathon_id=$1 GROUP BY equipe_id,h.validated ORDER BY rang,equipe_id`, [id]);
     return result.rows;
   }
+  async listScores(filters: {hackathonId?: string; equipeId?: string; problemeId?: string; soumissionId?: string}, limit=50, offset=0) {
+    if (!Number.isInteger(limit) || limit<1 || limit>100 || !Number.isInteger(offset) || offset<0)
+      throw new BadRequestException('limit doit être entre 1 et 100 ; offset positif ou nul');
+    const values: any[] = [];
+    const clauses: string[] = [];
+    for (const [key,column] of Object.entries({hackathonId:'hackathon_id', equipeId:'equipe_id', problemeId:'probleme_id', soumissionId:'soumission_id'})) {
+      const value=filters[key as keyof typeof filters];
+      if (value!==undefined) {
+        if (!value.length || value.length>64) throw new BadRequestException('Identifiant invalide');
+        values.push(value);clauses.push(`s.${column}=$${values.length}`);
+      }
+    }
+    values.push(limit,offset);
+    const result=await this.db.pool.query(`SELECT s.hackathon_id AS "hackathonId", s.equipe_id AS "equipeId",
+      s.probleme_id AS "problemeId", s.soumission_id AS "soumissionId", s.pourcentage::float8 AS pourcentage,
+      s.points::float8 AS points, s.atteint_le AS "atteintLe", h.validated AS valide
+      FROM classement_scores s JOIN classement_hackathons h USING(hackathon_id)
+      ${clauses.length ? 'WHERE '+clauses.join(' AND ') : ''}
+      ORDER BY s.atteint_le DESC,s.hackathon_id,s.equipe_id,s.probleme_id LIMIT $${values.length-1} OFFSET $${values.length}`,values);
+    return result.rows;
+  }
+  async listHackathons() {
+    const result=await this.db.pool.query(`SELECT h.hackathon_id AS "hackathonId",h.validated AS valide,
+      COUNT(s.probleme_id)::int AS "nombreScores",COUNT(DISTINCT s.equipe_id)::int AS "nombreEquipes"
+      FROM classement_hackathons h LEFT JOIN classement_scores s USING(hackathon_id)
+      GROUP BY h.hackathon_id,h.validated ORDER BY h.hackathon_id`);
+    return result.rows;
+  }
   async resolvers(id: string, problem: string) {
     const result = await this.db.pool.query('SELECT equipe_id FROM classement_scores WHERE hackathon_id=$1 AND probleme_id=$2 AND pourcentage=100 ORDER BY equipe_id', [id,problem]);
     return result.rows.map(row => Number(row.equipe_id));
@@ -67,13 +95,18 @@ export class ClassementService {
       if (!ranking.length) throw new NotFoundException('Classement vide');
       // Memberships are resolved before validating, so an absent MS2 leaves the board editable.
       for (const row of ranking) {
+        const team = await this.clients.request('hackathon-service','/api/equipes/'+row.equipeId);
+        const registrations = await this.clients.request('hackathon-service','/api/inscriptions?equipeId='+encodeURIComponent(row.equipeId));
+        if (String(team.hackathonId)!==id || !Array.isArray(registrations)
+            || !registrations.some((registration: any)=>String(registration.hackathonId)===id && String(registration.equipeId)===String(row.equipeId)))
+          throw new ConflictException('Équipe non inscrite au hackathon');
         const members = await this.clients.request('hackathon-service','/api/equipes/'+row.equipeId+'/membres');
         if (!Array.isArray(members) || !members.length) throw new ConflictException('Membres de l’équipe indisponibles');
         for (const member of members) {
-          const userId = Number(member.utilisateurId ?? member.userId);
-          if (!Number.isSafeInteger(userId) || userId <= 0) throw new ConflictException('Identifiant de membre invalide');
+          const userId = String(member.utilisateurId ?? member.userId ?? "");
+          if (!/^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(userId)) throw new ConflictException('Identifiant de membre invalide');
           await client.query('INSERT INTO classement_outbox(target,payload) VALUES($1,$2)', ['talent', JSON.stringify({
-            userId, hackathonId: Number(id), titreHackathon: hackathon.titre, rang: row.rang,
+            userId, equipeId: Number(row.equipeId), hackathonId: Number(id), titreHackathon: hackathon.titre, rang: row.rang,
             score: row.totalPoints, problemesResolus: row.problemesResolus,
           })]);
         }

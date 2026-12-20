@@ -3,6 +3,9 @@ package tn.esprit.challengehub.talent.document;
 public class Participation {
 
     private Long hackathonId;
+    private Long equipeId;
+    public Long getEquipeId() { return equipeId; }
+    public void setEquipeId(Long value) { equipeId=value; }
     private String titreHackathon;
     private int rang;
     private double score;
