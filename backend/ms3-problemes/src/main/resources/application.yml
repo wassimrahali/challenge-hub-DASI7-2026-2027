@@ -44,6 +44,9 @@ springdoc:
   api-docs:
     enabled: true
   swagger-ui:
+    oauth:
+      client-id: execution-swagger
+      use-pkce-with-authorization-code-grant: true
     enabled: true
     path: /swagger-ui.html
 
@@ -55,3 +58,7 @@ management:
 challengehub:
   outbox:
     retry-delay-ms: ${MS3_RETRY_DELAY_MS:5000}
+
+# BASIC only: HTTP method, URL, response status and duration; no headers/bodies.
+spring.cloud.openfeign.client.config.default.logger-level: basic
+logging.level.tn.esprit.challengehub.probleme.client: DEBUG

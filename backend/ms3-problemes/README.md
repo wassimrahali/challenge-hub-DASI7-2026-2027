@@ -82,3 +82,11 @@ Ouvrir le Swagger central http://localhost:8080/swagger-ui.html et sélectionner
 ```
 
 Le résultat attendu est ACCEPTED, 100.00, scoreTransmis=true. L’identifiant soumissionId est généré. La route lit les tests dans MS3, exécute dans Docker et transmet le score à MS6.
+
+## Consulter les données PostgreSQL dans Swagger
+
+Le groupe **Consultation des données** réunit les listes de problèmes, la fiche
+par identifiant, les problèmes d’un hackathon, les inputs/sorties visibles
+(`/api/problemes/{id}/exemples`) et les tests complets protégés (`/cas-tests`).
+Une exécution MS5 lit ces enregistrements sans les modifier.
+Voir le [parcours multi-services](../../documentation/technical/verification-donnees-swagger.md).

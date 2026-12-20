@@ -32,6 +32,11 @@ public class RemoteServiceGateway {
         return hackathonClient.getInscriptionsByTeam(equipeId);
     }
 
+    @CircuitBreaker(name = "hackathonService", fallbackMethod = "membersFallback")
+    public List<Map<String, Object>> getTeamMembers(Long equipeId) {
+        return hackathonClient.getTeamMembers(equipeId);
+    }
+
     @CircuitBreaker(name = "problemeService", fallbackMethod = "problemeFallback")
     public ProblemeClient.ProblemeInfo getProbleme(Long id) {
         return problemeClient.getProbleme(id);
@@ -49,6 +54,10 @@ public class RemoteServiceGateway {
 
     private HackathonClient.HackathonInfo hackathonFallback(Long id, Throwable cause) {
         throw unavailable("hackathon-service", cause);
+    }
+
+    private List<Map<String, Object>> membersFallback(Long equipeId, Throwable cause) {
+        throw unavailable("hackathon-service members", cause);
     }
 
     private List<Map<String, Object>> inscriptionsFallback(Long equipeId, Throwable cause) {

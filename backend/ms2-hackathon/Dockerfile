@@ -5,6 +5,9 @@ RUN mvn dependency:go-offline
 COPY src ./src
 RUN mvn package -DskipTests
 
+FROM build AS tests
+RUN mvn -B test
+
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 COPY --from=build /app/target/ms2-hackathon-0.0.1-SNAPSHOT.jar app.jar

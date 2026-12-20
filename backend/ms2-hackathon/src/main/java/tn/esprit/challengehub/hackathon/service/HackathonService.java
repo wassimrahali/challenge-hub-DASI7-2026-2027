@@ -11,12 +11,17 @@ import java.util.List;
 public class HackathonService {
 
     private final HackathonRepository repository;
+    private final OrganisateurAccess access;
+    private final CompetitionService competitions;
 
-    public HackathonService(HackathonRepository repository) {
+    public HackathonService(HackathonRepository repository, OrganisateurAccess access, CompetitionService competitions) {
         this.repository = repository;
+        this.access=access;this.competitions=competitions;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public Hackathon create(HackathonRequest request) {
+        access.verify(request.organisateurId());
         Hackathon hackathon = new Hackathon();
         applyRequest(hackathon, request);
         return repository.save(hackathon);
@@ -31,14 +36,25 @@ public class HackathonService {
                 .orElseThrow(() -> new IllegalArgumentException("Hackathon not found: " + id));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public Hackathon update(Long id, HackathonRequest request) {
-        Hackathon hackathon = findById(id);
+        Hackathon hackathon = repository.lockById(id).orElseThrow(()->new IllegalArgumentException("Hackathon introuvable"));
+        access.verify(hackathon.getOrganisateurId());
+        access.verify(request.organisateurId());
+        if(hackathon.getStatut()==tn.esprit.challengehub.hackathon.entity.StatutHackathon.CLOTURE)
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Hackathon clôturé");
         applyRequest(hackathon, request);
         return repository.save(hackathon);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void delete(Long id) {
-        repository.delete(findById(id));
+        var hackathon=repository.lockById(id).orElseThrow(()->new IllegalArgumentException("Hackathon introuvable"));
+        access.verify(hackathon.getOrganisateurId());
+        if(hackathon.getStatut()==tn.esprit.challengehub.hackathon.entity.StatutHackathon.CLOTURE)
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Hackathon clôturé : historique conservé");
+        competitions.removeForHackathon(id);
+        repository.delete(hackathon);
     }
 
     private void applyRequest(Hackathon hackathon, HackathonRequest request) {
