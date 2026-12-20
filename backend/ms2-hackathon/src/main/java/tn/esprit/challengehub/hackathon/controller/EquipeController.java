@@ -24,7 +24,7 @@ import tn.esprit.challengehub.hackathon.service.EquipeService;
 @RestController
 @RequestMapping("/api/equipes")
 @Tag(name = "Equipes")
-@PreAuthorize("hasAnyRole('PARTICIPANT','ADMIN')")
+@PreAuthorize("hasAnyRole('PARTICIPANT','ADMIN','ORGANISATEUR')")
 public class EquipeController {
 
     private final EquipeService service;
