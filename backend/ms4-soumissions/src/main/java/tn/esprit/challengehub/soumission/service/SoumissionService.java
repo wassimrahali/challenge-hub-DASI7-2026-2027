@@ -50,6 +50,7 @@ public class SoumissionService {
     private final String exchange;
     private final String routingKey;
     private final String internalToken;
+    private final boolean allowMs5WithoutToken;
     private final boolean validateProblemHackathon;
 
     public SoumissionService(
@@ -61,6 +62,7 @@ public class SoumissionService {
             @Value("${soumission.rabbitmq.exchange}") String exchange,
             @Value("${soumission.rabbitmq.routing-key}") String routingKey,
             @Value("${soumission.internal-token}") String internalToken,
+            @Value("${soumission.internal.allow-ms5-without-token:false}") boolean allowMs5WithoutToken,
             @Value("${soumission.validation.problem-hackathon-match:true}") boolean validateProblemHackathon) {
         this.repository = repository;
         this.remoteServices = remoteServices;
@@ -70,6 +72,7 @@ public class SoumissionService {
         this.exchange = exchange;
         this.routingKey = routingKey;
         this.internalToken = internalToken;
+        this.allowMs5WithoutToken = allowMs5WithoutToken;
         this.validateProblemHackathon = validateProblemHackathon;
     }
 
@@ -117,7 +120,8 @@ public class SoumissionService {
     public SoumissionResponse getById(String id, Authentication authentication, String internalToken) {
         Soumission soumission = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
-        boolean serviceCredential = hasServiceRole(authentication) || matchesInternalToken(internalToken);
+        boolean serviceCredential = hasServiceRole(authentication) || matchesInternalToken(internalToken)
+                || allowsMs5WithoutToken(internalToken);
         Long userId = accessService.userId(authentication).orElse(null);
         boolean author = userId != null && userId.equals(soumission.getUserId());
         boolean teamMember = !serviceCredential && !author && userId != null
@@ -176,7 +180,8 @@ public class SoumissionService {
 
     public void updateStatus(String id, StatutSoumission statut, String suppliedToken,
                              Authentication authentication) {
-        if (!matchesInternalToken(suppliedToken) && !hasServiceRole(authentication)) {
+        if (!matchesInternalToken(suppliedToken) && !hasServiceRole(authentication)
+                && !allowsMs5WithoutToken(suppliedToken)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid internal service token");
         }
         Soumission soumission = repository.findById(id)
@@ -294,6 +299,10 @@ public class SoumissionService {
         }
         return MessageDigest.isEqual(internalToken.getBytes(StandardCharsets.UTF_8),
                 suppliedToken.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private boolean allowsMs5WithoutToken(String suppliedToken) {
+        return allowMs5WithoutToken && (suppliedToken == null || suppliedToken.isBlank());
     }
 
     private boolean hasServiceRole(Authentication authentication) {
