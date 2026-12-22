@@ -20,7 +20,13 @@ public class OpenApiConfig {
                 .components(new Components().addSecuritySchemes("keycloak", new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP)
                         .scheme("bearer")
-                        .bearerFormat("JWT")))
+                        .bearerFormat("JWT"))
+                        .addSecuritySchemes("keycloak-login",new SecurityScheme().type(SecurityScheme.Type.OAUTH2)
+                            .flows(new io.swagger.v3.oas.models.security.OAuthFlows().authorizationCode(
+                                new io.swagger.v3.oas.models.security.OAuthFlow().authorizationUrl("http://localhost:8180/realms/challengehub/protocol/openid-connect/auth")
+                                .tokenUrl("http://localhost:8180/realms/challengehub/protocol/openid-connect/token")
+                                .scopes(new io.swagger.v3.oas.models.security.Scopes().addString("openid","Connexion Keycloak"))))))
+                .addSecurityItem(new io.swagger.v3.oas.models.security.SecurityRequirement().addList("keycloak-login",java.util.List.of("openid")))
                 .info(new Info()
                         .title("ChallengeHub - MS3 Problemes")
                         .description("Communications MS3 : appelle MS2 via OpenFeign/Eureka lors des écritures. "

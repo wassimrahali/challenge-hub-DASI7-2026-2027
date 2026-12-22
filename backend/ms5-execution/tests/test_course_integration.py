@@ -78,6 +78,7 @@ def test_keycloak_rejects_missing_token_wrong_audience_and_wrong_role(env, monke
     assert client.get("/api/executions", headers=headers(["ADMIN"], "wrong")).status_code == 401
     assert client.get("/api/executions", headers=headers(["PARTICIPANT"])).status_code == 403
     assert client.get("/api/executions", headers=headers(["ADMIN"])).status_code == 200
+    assert client.get("/api/executions", headers=headers(["EXECUTION_OPERATOR"])).status_code == 200
 
     response = client.post("/api/executions", headers=headers(["MS4"]), json={"soumissionId": "s1"})
     assert response.status_code == 202
@@ -220,3 +221,99 @@ def test_evaluate_and_send_score_without_ms4_and_retry(env, monkeypatch):
     body['soumissionId'] = result['soumissionId']
     assert client.post('/api/executions/evaluate/2/score', json=body).status_code == 409
     assert client.post('/api/executions/evaluate/2/score', json={**body,'hackathonId':999}).status_code == 409
+
+
+def test_one_ms_and_two_ms_communication_routes(env):
+    client, container = env
+    calls = []
+
+    async def get_hackathon(identifier):
+        calls.append('MS2')
+        return {'id': int(identifier), 'titre': 'Hack'}
+
+    async def get_ranking(identifier):
+        calls.append('MS6')
+        return [{'equipeId': '901', 'rang': 1, 'totalPoints': 100}]
+
+    container.ms2 = SimpleNamespace(get_hackathon=get_hackathon)
+    container.ms6.get_ranking = get_ranking
+    assert client.get('/api/executions/communications/hackathons/1').status_code == 200
+    assert calls == ['MS2']
+    calls.clear()
+    response = client.get('/api/executions/communications/hackathons/1/classement')
+    assert response.status_code == 200
+    assert calls == ['MS2', 'MS6']
+    assert response.json()['classement'][0]['totalPoints'] == 100
+
+
+def test_failed_status_and_rabbit_notifications_are_durable_and_retried(env, monkeypatch):
+    from sqlalchemy import select
+    from app.models.notification import Notification
+    from app.db.base import utcnow
+    from app.services.notifications import dispatch
+
+    client, container = env
+    monkeypatch.setattr(container.settings, 'rabbitmq_url', 'amqp://test-only')
+    original = container.ms4.update_statut
+
+    async def down(*args):
+        raise RuntimeError('MS4 unavailable')
+
+    container.ms4.update_statut = down
+    assert client.post('/api/executions', json={'soumissionId': 's1'}).status_code == 202
+    assert client.get('/api/executions/s1').json()['scoreTransmis'] is True
+    pending = client.get('/api/executions/communications/notifications?soumissionId=s1').json()
+    assert len(pending) == 2 and all(not row['envoyee'] for row in pending)
+    events = []
+
+    async def publish(payload):
+        events.append(payload)
+
+    container.ms4.update_statut = original
+    container.publish_notification = publish
+    with container.session_factory() as session:
+        for row in session.scalars(select(Notification)).all():
+            row.prochaine_tentative = utcnow()
+        session.commit()
+        assert asyncio.run(dispatch(session, container)) == 2
+        assert asyncio.run(dispatch(session, container)) == 0
+    assert container.ms4.statuts == [('s1', 'EXÉCUTÉE')]
+    assert events[0]['type'] == 'execution.completed'
+    assert events[0]['eventId'] in {row['eventId'] for row in pending}
+    assert 'code' not in events[0] and 'resultats' not in events[0]
+    assert all(row['envoyee'] for row in client.get('/api/executions/communications/notifications').json())
+
+
+def test_rerun_replaces_delayed_ms4_error_notification(env):
+    client, container = env
+    original_tests = container.ms3.get_tests
+    original_status = container.ms4.update_statut
+
+    async def down(*args):
+        raise RuntimeError('dependency down')
+
+    container.ms3.get_tests = down
+    container.ms4.update_statut = down
+    assert client.post('/api/executions', json={'soumissionId': 's1'}).status_code == 202
+    assert client.get('/api/executions/s1').json()['statut'] == 'ERREUR'
+    container.ms3.get_tests = original_tests
+    container.ms4.update_statut = original_status
+    assert client.post('/api/executions', json={'soumissionId': 's1'}).status_code == 202
+    assert container.ms4.statuts == [('s1', 'EXÉCUTÉE')]
+    notices = client.get('/api/executions/communications/notifications?soumissionId=s1').json()
+    assert len(notices) == 1 and notices[0]['envoyee'] is True
+    assert notices[0]['evenement']['statut'] == 'EXÉCUTÉE'
+
+
+def test_persisted_execution_filters_context_and_ms4_source(env):
+    client, container = env
+    for identifier in ['s1', 's2']:
+        assert client.post('/api/executions', json={'soumissionId': identifier}).status_code == 202
+    response=client.get('/api/executions', params={'soumissionId':'s1','hackathonId':'h1'})
+    assert response.status_code==200 and len(response.json())==1
+    row=response.json()[0]
+    assert row['executionId']>0 and row['creeLe']
+    assert (row['problemeId'],row['equipeId'],row['hackathonId'])==('p1','e1','h1')
+    assert client.get('/api/executions', params={'hackathonId':'other'}).json()==[]
+    assert client.get('/api/executions/s1/soumission').json()['code']=='print(1)'
+    assert client.get('/api/executions/absent/soumission').status_code==404

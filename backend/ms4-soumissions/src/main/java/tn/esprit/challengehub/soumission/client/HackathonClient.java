@@ -17,6 +17,9 @@ public interface HackathonClient {
     @GetMapping("/api/inscriptions")
     List<Map<String, Object>> getInscriptionsByTeam(@RequestParam("equipeId") Long equipeId);
 
+    @GetMapping("/api/equipes/{equipeId}/membres")
+    List<Map<String, Object>> getTeamMembers(@PathVariable("equipeId") Long equipeId);
+
     record HackathonInfo(Long id, Long organisateurId, String statut) {
     }
 }

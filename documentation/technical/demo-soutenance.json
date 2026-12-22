@@ -1,0 +1,16 @@
+{
+  "hackathonId": 9,
+  "problemeId": 6,
+  "equipeId": 3,
+  "userId": "06d7c88b-c339-4163-a479-a1489769307b",
+  "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
+  "statut": "EN_COURS",
+  "soumissionCreee": false,
+  "bodySoumission": {
+    "hackathonId": 9,
+    "problemeId": 6,
+    "equipeId": 3,
+    "langage": "PYTHON",
+    "code": "a,b=map(int,input().split())\nprint(a+b)"
+  }
+}

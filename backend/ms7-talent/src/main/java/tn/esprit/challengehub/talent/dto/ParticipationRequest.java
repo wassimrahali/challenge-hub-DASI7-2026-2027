@@ -6,10 +6,15 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
 public record ParticipationRequest(
-        @NotNull @Positive Long userId,
+        @jakarta.validation.constraints.NotBlank String userId,
         @NotNull @Positive Long hackathonId,
         @NotBlank String titreHackathon,
         @Positive int rang,
         @PositiveOrZero double score,
-        @PositiveOrZero int problemesResolus) {
+        @PositiveOrZero int problemesResolus,
+        @Positive Long equipeId) {
+    public ParticipationRequest(String userId, Long hackathonId, String titreHackathon,
+                                int rang, double score, int problemesResolus) {
+        this(userId,hackathonId,titreHackathon,rang,score,problemesResolus,null);
+    }
 }

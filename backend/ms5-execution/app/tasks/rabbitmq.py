@@ -1,6 +1,7 @@
 """Publication et consommation des demandes d’exécution sur RabbitMQ."""
 import asyncio
 import logging
+import json
 
 from pydantic import ValidationError
 
@@ -78,6 +79,19 @@ async def consume(container: Container) -> None:
             if not isinstance(confirmation, Basic.Ack):
                 raise ServiceUnavailableError("Publication RabbitMQ non confirmée")
 
+        events = await channel.declare_exchange("challengehub.executions", aio_pika.ExchangeType.TOPIC, durable=True)
+        notifications = await channel.declare_queue("execution.notifications", durable=True)
+        await notifications.bind(events, routing_key="execution.*")
+
+        async def publish_notification(payload: dict) -> None:
+            confirmation = await asyncio.wait_for(events.publish(aio_pika.Message(
+                json.dumps(payload).encode(), content_type="application/json",
+                delivery_mode=aio_pika.DeliveryMode.PERSISTENT, message_id=payload["eventId"],
+            ), routing_key=payload["type"], mandatory=True), timeout=5)
+            if not isinstance(confirmation, Basic.Ack):
+                raise ServiceUnavailableError("Notification RabbitMQ non confirmée")
+
+        container.publish_notification = publish_notification
         container.publish_execution = publish
         try:
             async with queue.iterator() as messages:
@@ -99,3 +113,4 @@ async def consume(container: Container) -> None:
                         logger.warning("Canal RabbitMQ fermé avant confirmation du message")
         finally:
             container.publish_execution = None
+            container.publish_notification = None

@@ -27,6 +27,8 @@ class SoumissionDTO(_External):
     """GET MS4 /api/soumissions/{id}"""
 
     id: str
+    statut: str | None = None
+    date_soumission: str | None = Field(default=None, alias="dateSoumission")
     participant_keycloak_id: str | None = Field(default=None, alias="participantKeycloakId")
     code: str
     langage: Langage

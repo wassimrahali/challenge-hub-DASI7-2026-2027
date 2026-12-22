@@ -108,8 +108,6 @@ soumission:
     exchange: ${SOUMISSION_RABBITMQ_EXCHANGE:challengehub.submissions}
     routing-key: ${SOUMISSION_RABBITMQ_ROUTING_KEY:submission.created}
   internal-token: ${SOUMISSION_INTERNAL_TOKEN:}
-  internal:
-    allow-ms5-without-token: ${SOUMISSION_INTERNAL_ALLOW_MS5_WITHOUT_TOKEN:false}
 
 keycloak:
   jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}

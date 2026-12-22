@@ -190,8 +190,8 @@ services:
     profiles: ["services"]
     environment:
       <<: *spring-env
-      # Dev-only: local API testing profile.
-      SPRING_PROFILES_ACTIVE: dev
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/challengehub
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hackathon_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -243,7 +243,7 @@ services:
       config-server: { condition: service_started }
       keycloak: { condition: service_started }
 
-  
+
   execution-feign:
     build: ../backend/ms5-execution/feign
     profiles: ["services"]
@@ -276,7 +276,7 @@ services:
       SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:-}"
       CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:-}"
       RABBITMQ_URL: "amqp://challengehub:${RABBITMQ_PASSWORD:-challengehub-local}@rabbitmq:5672/"
-      KEYCLOAK_ISSUER: "${MS5_KEYCLOAK_ISSUER:-}"
+      KEYCLOAK_ISSUER: "${MS5_KEYCLOAK_ISSUER:-http://localhost:8180/realms/challengehub}"
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
       DATABASE_URL: mysql+pymysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/execution_db
     volumes:
@@ -322,6 +322,14 @@ services:
       config-server: { condition: service_started }
     networks: [challengehub]
 
+  # Local email capture only: no email is delivered to the internet.
+  mailpit:
+    image: axllent/mailpit:v1.20.7
+    profiles: ["services"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [challengehub]
+
   talent-service:
     <<: *spring-common
     build: ../backend/ms7-talent
@@ -329,9 +337,18 @@ services:
     profiles: ["services"]
     environment:
       <<: *spring-env
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-noreply@challengehub.local}
       SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/talent_db
     ports: ["8087:8087"]
     depends_on:
+      mailpit: { condition: service_started }
       mongo: { condition: service_started }
       config-server: { condition: service_started }
 

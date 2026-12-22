@@ -14,7 +14,7 @@ public class Portfolio {
     private String id;
 
     @Indexed(unique = true)
-    private Long userId;
+    private String userId;
 
     private boolean visible;
     private List<String> badges = new ArrayList<>();
@@ -24,7 +24,7 @@ public class Portfolio {
     public Portfolio() {
     }
 
-    public Portfolio(Long userId) {
+    public Portfolio(String userId) {
         this.userId = userId;
     }
 
@@ -36,11 +36,11 @@ public class Portfolio {
         this.id = id;
     }
 
-    public Long getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(Long userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 

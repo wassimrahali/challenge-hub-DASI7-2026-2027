@@ -50,7 +50,6 @@ public class SoumissionService {
     private final String exchange;
     private final String routingKey;
     private final String internalToken;
-    private final boolean allowMs5WithoutToken;
     private final boolean validateProblemHackathon;
 
     public SoumissionService(
@@ -62,7 +61,6 @@ public class SoumissionService {
             @Value("${soumission.rabbitmq.exchange}") String exchange,
             @Value("${soumission.rabbitmq.routing-key}") String routingKey,
             @Value("${soumission.internal-token}") String internalToken,
-            @Value("${soumission.internal.allow-ms5-without-token:false}") boolean allowMs5WithoutToken,
             @Value("${soumission.validation.problem-hackathon-match:true}") boolean validateProblemHackathon) {
         this.repository = repository;
         this.remoteServices = remoteServices;
@@ -72,7 +70,6 @@ public class SoumissionService {
         this.exchange = exchange;
         this.routingKey = routingKey;
         this.internalToken = internalToken;
-        this.allowMs5WithoutToken = allowMs5WithoutToken;
         this.validateProblemHackathon = validateProblemHackathon;
     }
 
@@ -90,8 +87,13 @@ public class SoumissionService {
         }
 
         List<Map<String, Object>> inscriptions = remoteServices.getInscriptions(request.equipeId());
-        if (inscriptions == null || inscriptions.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Team is not registered");
+        if (inscriptions == null || inscriptions.stream().noneMatch(registration ->
+                scalarMatches(registration.get("hackathonId"), request.hackathonId())
+                        && scalarMatches(registration.get("equipeId"), request.equipeId()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Team is not registered for this hackathon");
+        }
+        if (!isTeamMember(remoteServices.getTeamMembers(request.equipeId()), userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Participant is not a member of this team");
         }
 
         ProblemeClient.ProblemeInfo probleme = remoteServices.getProbleme(request.problemeId());
@@ -120,12 +122,11 @@ public class SoumissionService {
     public SoumissionResponse getById(String id, Authentication authentication, String internalToken) {
         Soumission soumission = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
-        boolean serviceCredential = hasServiceRole(authentication) || matchesInternalToken(internalToken)
-                || allowsMs5WithoutToken(internalToken);
+        boolean serviceCredential = hasServiceRole(authentication) || matchesInternalToken(internalToken);
         Long userId = accessService.userId(authentication).orElse(null);
         boolean author = userId != null && userId.equals(soumission.getUserId());
         boolean teamMember = !serviceCredential && !author && userId != null
-                && isTeamMember(remoteServices.getInscriptions(soumission.getEquipeId()), userId);
+                && isTeamMember(remoteServices.getTeamMembers(soumission.getEquipeId()), userId);
         boolean organizer = !serviceCredential && !author && !teamMember
                 && accessService.hasRole(authentication, "ORGANISATEUR")
                 && isOrganizerOf(authentication, soumission.getHackathonId());
@@ -180,8 +181,7 @@ public class SoumissionService {
 
     public void updateStatus(String id, StatutSoumission statut, String suppliedToken,
                              Authentication authentication) {
-        if (!matchesInternalToken(suppliedToken) && !hasServiceRole(authentication)
-                && !allowsMs5WithoutToken(suppliedToken)) {
+        if (!matchesInternalToken(suppliedToken) && !hasServiceRole(authentication)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid internal service token");
         }
         Soumission soumission = repository.findById(id)
@@ -252,31 +252,10 @@ public class SoumissionService {
                 .orElse(false);
     }
 
-    private boolean isTeamMember(List<Map<String, Object>> registrations, Long userId) {
-        return registrations != null && registrations.stream()
-                .anyMatch(registration -> containsUserId(registration, userId));
-    }
-
-    private boolean containsUserId(Object value, Long userId) {
-        if (value instanceof Map<?, ?> map) {
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                String key = String.valueOf(entry.getKey()).toLowerCase();
-                if ((key.contains("user") || key.contains("utilisateur") || key.contains("membre"))
-                        && scalarMatches(entry.getValue(), userId)) {
-                    return true;
-                }
-                if (containsUserId(entry.getValue(), userId)) {
-                    return true;
-                }
-            }
-        } else if (value instanceof Iterable<?> values) {
-            for (Object item : values) {
-                if (containsUserId(item, userId)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+    private boolean isTeamMember(List<Map<String, Object>> members, Long userId) {
+        return members != null && members.stream().anyMatch(member ->
+                scalarMatches(member.get("userId"), userId)
+                        || scalarMatches(member.get("utilisateurId"), userId));
     }
 
     private boolean scalarMatches(Object value, Long userId) {
@@ -301,11 +280,7 @@ public class SoumissionService {
                 suppliedToken.getBytes(StandardCharsets.UTF_8));
     }
 
-    private boolean allowsMs5WithoutToken(String suppliedToken) {
-        return allowMs5WithoutToken && (suppliedToken == null || suppliedToken.isBlank());
-    }
-
     private boolean hasServiceRole(Authentication authentication) {
-        return accessService.hasRole(authentication, "MS4") || accessService.hasRole(authentication, "ADMIN");
+        return accessService.hasRole(authentication, "MS5") || accessService.hasRole(authentication, "ADMIN");
     }
 }

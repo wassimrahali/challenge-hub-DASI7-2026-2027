@@ -1,0 +1,12 @@
+{
+  "hackathonId": 7,
+  "problemeId": 4,
+  "equipeId": 1,
+  "soumissionId": "swagger-302b6b8e25ae4ca1881cab1a62237688",
+  "userId": "06d7c88b-c339-4163-a479-a1489769307b",
+  "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
+  "candidatureId": "6b273f3714f2ea6f1bfdbce9",
+  "points": 150,
+  "verdict": "ACCEPTED",
+  "smtp": "Mailpit local"
+}

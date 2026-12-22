@@ -13,7 +13,7 @@ class ExecutionRequest(BaseModel):
     """Corps de POST /api/executions."""
 
     soumission_id: str = Field(
-        alias="soumissionId", min_length=1, max_length=64, examples=["665f1c2e9b1d4a0012ab34cd"]
+        alias="soumissionId", min_length=1, max_length=64, examples=["ID_REEL_MS4"]
     )
 
     model_config = ConfigDict(populate_by_name=True)
@@ -49,6 +49,11 @@ class ExecutionOut(BaseModel):
     """Réponse de GET /api/executions/{soumissionId}."""
 
     soumission_id: str = Field(alias="soumissionId")
+    execution_id: int = Field(alias="executionId")
+    probleme_id: str = Field(alias="problemeId")
+    equipe_id: str = Field(alias="equipeId")
+    hackathon_id: str = Field(alias="hackathonId")
+    cree_le: datetime = Field(alias="creeLe")
     statut: StatutExecution
     verdict: Verdict | None = None
     pourcentage: Decimal
@@ -78,17 +83,21 @@ class EvaluationTestCase(BaseModel):
 class ProblemEvaluationRequest(BaseModel):
     """Code à évaluer avec les cas de test récupérés depuis MS3."""
 
-    code: str = Field(min_length=1, max_length=100_000)
-    langage: Langage
+    code: str = Field(min_length=1, max_length=100_000, examples=["a, b = map(int, input().split())\nprint(a + b)"])
+    langage: Langage = Field(examples=["PYTHON"])
 
     model_config = ConfigDict(populate_by_name=True)
 
 
 class RankedEvaluationRequest(ProblemEvaluationRequest):
-    hackathon_id: int = Field(alias="hackathonId", gt=0, le=9_223_372_036_854_775_807)
-    equipe_id: int = Field(alias="equipeId", gt=0, le=9_223_372_036_854_775_807)
+    hackathon_id: int = Field(alias="hackathonId", examples=[1], gt=0, le=9_223_372_036_854_775_807)
+    equipe_id: int = Field(alias="equipeId", examples=[901], gt=0, le=9_223_372_036_854_775_807)
     soumission_id: str = Field(default_factory=lambda: "swagger-" + uuid4().hex,
                                alias="soumissionId", min_length=1, max_length=64)
+    model_config = ConfigDict(populate_by_name=True, json_schema_extra={"example": {
+        "hackathonId": 1, "equipeId": 901, "langage": "PYTHON",
+        "code": "a, b = map(int, input().split())\nprint(a + b)"
+    }})
 
 
 class EvaluationRequest(ProblemEvaluationRequest):
@@ -138,6 +147,8 @@ def to_execution_out(execution) -> ExecutionOut:
     ]
     return ExecutionOut(
         soumissionId=execution.soumission_id,
+        executionId=execution.id, problemeId=execution.probleme_id,
+        equipeId=execution.equipe_id, hackathonId=execution.hackathon_id, creeLe=execution.cree_le,
         statut=execution.statut,
         verdict=execution.verdict,
         pourcentage=execution.pourcentage,

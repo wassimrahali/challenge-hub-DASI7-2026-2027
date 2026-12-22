@@ -8,7 +8,8 @@ import java.util.Optional;
 
 public interface PortfolioRepository extends MongoRepository<Portfolio, String> {
 
-    Optional<Portfolio> findByUserId(Long userId);
+    @org.springframework.data.mongodb.repository.Query("{'$expr':{'$eq':[{'$toString':'$userId'},?0]}}")
+    Optional<Portfolio> findByUserId(String userId);
 
     List<Portfolio> findAllByVisibleTrue();
 }

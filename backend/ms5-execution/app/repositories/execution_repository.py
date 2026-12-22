@@ -42,6 +42,8 @@ class ExecutionRepository:
     def list_executions(
         self,
         *,
+        soumission_id: str | None = None,
+        hackathon_id: str | None = None,
         probleme_id: str | None = None,
         equipe_id: str | None = None,
         statut: StatutExecution | None = None,
@@ -53,6 +55,10 @@ class ExecutionRepository:
             .where(Execution.supprimee_le.is_(None))
             .options(selectinload(Execution.resultats))
         )
+        if soumission_id is not None:
+            stmt = stmt.where(Execution.soumission_id == soumission_id)
+        if hackathon_id is not None:
+            stmt = stmt.where(Execution.hackathon_id == hackathon_id)
         if probleme_id is not None:
             stmt = stmt.where(Execution.probleme_id == probleme_id)
         if equipe_id is not None:

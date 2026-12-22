@@ -19,6 +19,10 @@ public class DevHackathonClient implements HackathonClient {
 
     @Override
     public List<Map<String, Object>> getInscriptionsByTeam(Long equipeId) {
-        return List.of(Map.of("userId", 1L));
+        return List.of(Map.of("hackathonId", 1L, "equipeId", equipeId));
+    }
+    @Override
+    public List<Map<String, Object>> getTeamMembers(Long equipeId) {
+        return List.of(Map.of("utilisateurId", 1L));
     }
 }

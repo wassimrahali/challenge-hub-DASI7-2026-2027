@@ -14,6 +14,7 @@ from app.schemas.external import (
     StatutSoumission,
 )
 from app.services.evaluator import CodeEvaluationService
+from app.services import notifications
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +139,7 @@ class ExecutionService:
                 pourcentage=evaluation.pourcentage,
                 duree_ms=evaluation.duree_ms,
             )
+            notifications.schedule(self.session, self.c, execution, StatutSoumission.EXECUTEE, notify_submission)
             self.session.commit()
         except Exception as exc:  # noqa: BLE001 - toute panne marque l'exécution en ERREUR
             logger.exception("Échec de l'exécution %s", soumission_id)
@@ -146,24 +148,17 @@ class ExecutionService:
                 raise
             execution = self.repo.get_by_soumission(soumission_id)
             self.repo.mark_error(execution, str(exc)[:1000])
+            notifications.schedule(self.session, self.c, execution, StatutSoumission.ERREUR, notify_submission)
             self.session.commit()
-            if notify_submission:
-                await self._notify_ms4(soumission_id, StatutSoumission.ERREUR)
+            await notifications.dispatch(self.session, self.c, soumission_id)
             return
 
-        if notify_submission:
-            await self._notify_ms4(soumission_id, StatutSoumission.EXECUTEE)
+        await notifications.dispatch(self.session, self.c, soumission_id)
         await self.push_score(execution)
 
     # ------------------------------------------------------------------
     # Notifications sortantes
     # ------------------------------------------------------------------
-    async def _notify_ms4(self, soumission_id: str, statut: StatutSoumission) -> None:
-        try:
-            await self.c.ms4.update_statut(soumission_id, statut)
-        except Exception as exc:  # noqa: BLE001
-            logger.error("MS4 non notifié pour %s (%s) : %s", soumission_id, statut.value, exc)
-
     async def push_score(self, execution: Execution) -> bool:
         """Envoie le score à MS6. En cas d'échec il reste `score_transmis = false`
         et sera renvoyé par la tâche planifiée."""
