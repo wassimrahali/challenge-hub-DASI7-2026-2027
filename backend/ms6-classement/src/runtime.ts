@@ -57,7 +57,11 @@ export class Runtime implements OnModuleInit, OnModuleDestroy {
     if (this.busy) return;
     this.busy = true;
     try {
-      try { await this.discovery(); } catch { this.registered = false; }
+      try { await this.discovery(); }
+      catch (error) {
+        this.registered = false;
+        this.logger.warn('Enregistrement Eureka indisponible: '+(error as Error).message);
+      }
       for (let i=0;i<20;i++) {
         const found = await this.db.transaction(async client => {
           const {rows} = await client.query('SELECT * FROM classement_outbox WHERE next_attempt<=now() ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1');
@@ -65,7 +69,7 @@ export class Runtime implements OnModuleInit, OnModuleDestroy {
           const event = rows[0];
           try {
             if (event.target === 'talent') {
-              await this.clients.request('talent-service','/api/portfolios/participations',event.payload,await this.clients.talentToken());
+              await this.clients.request('talent-service','/api/portfolios/participations',event.payload,await this.clients.serviceToken());
             } else await this.publish(event.payload);
             await client.query('DELETE FROM classement_outbox WHERE id=$1',[event.id]);
           } catch (error) {

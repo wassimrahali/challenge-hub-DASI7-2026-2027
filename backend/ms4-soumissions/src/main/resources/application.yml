@@ -111,3 +111,4 @@ soumission:
 
 keycloak:
   jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+  audience: ${KEYCLOAK_AUDIENCE:soumission-service}

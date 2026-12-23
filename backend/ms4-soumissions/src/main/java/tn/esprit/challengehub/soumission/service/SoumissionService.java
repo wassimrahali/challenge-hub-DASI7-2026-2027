@@ -33,7 +33,6 @@ import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 
@@ -74,9 +73,9 @@ public class SoumissionService {
     }
 
     public Soumission create(SoumissionRequest request, Authentication authentication) {
-        Long userId = accessService.userId(authentication)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "A numeric userId claim is required"));
+        Long userId = accessService.userId(authentication).orElse(null);
+        String keycloakId = accessService.keycloakId(authentication)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "A Keycloak subject is required"));
 
         HackathonClient.HackathonInfo hackathon = remoteServices.getHackathon(request.hackathonId());
         if (hackathon == null) {
@@ -86,14 +85,17 @@ public class SoumissionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Hackathon is not EN_COURS");
         }
 
-        List<Map<String, Object>> inscriptions = remoteServices.getInscriptions(request.equipeId());
-        if (inscriptions == null || inscriptions.stream().noneMatch(registration ->
-                scalarMatches(registration.get("hackathonId"), request.hackathonId())
-                        && scalarMatches(registration.get("equipeId"), request.equipeId()))) {
+        HackathonClient.RegistrationInfo inscription = remoteServices.getInscriptions(
+                request.equipeId(), request.hackathonId());
+        if (inscription == null || !request.hackathonId().equals(inscription.hackathonId())
+                || !request.equipeId().equals(inscription.equipeId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Team is not registered for this hackathon");
         }
-        if (!isTeamMember(remoteServices.getTeamMembers(request.equipeId()), userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Participant is not a member of this team");
+        HackathonClient.TeamInfo team = remoteServices.getTeam(request.equipeId());
+        if (team == null || !keycloakId.equals(team.chefId())
+                || !isTeamMember(remoteServices.getTeamMembers(request.equipeId()), keycloakId,
+                accessService.ms1UserId(authentication).orElse(null))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the team leader may submit");
         }
 
         ProblemeClient.ProblemeInfo probleme = remoteServices.getProbleme(request.problemeId());
@@ -113,7 +115,7 @@ public class SoumissionService {
         Soumission soumission = new Soumission(null, request.hackathonId(), request.problemeId(),
                 request.equipeId(), userId, request.langage(), request.code(),
                 LocalDateTime.now(), StatutSoumission.EN_ATTENTE);
-        soumission.setParticipantKeycloakId(accessService.keycloakId(authentication).orElse(null));
+        soumission.setParticipantKeycloakId(keycloakId);
         Soumission saved = repository.save(soumission);
         dispatch(saved);
         return saved;
@@ -124,9 +126,12 @@ public class SoumissionService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
         boolean serviceCredential = hasServiceRole(authentication) || matchesInternalToken(internalToken);
         Long userId = accessService.userId(authentication).orElse(null);
-        boolean author = userId != null && userId.equals(soumission.getUserId());
-        boolean teamMember = !serviceCredential && !author && userId != null
-                && isTeamMember(remoteServices.getTeamMembers(soumission.getEquipeId()), userId);
+        String subject = accessService.keycloakId(authentication).orElse(null);
+        boolean author = subject != null && subject.equals(soumission.getParticipantKeycloakId());
+        author = author || (userId != null && userId.equals(soumission.getUserId()));
+        boolean teamMember = !serviceCredential && !author && subject != null
+                && isTeamMember(remoteServices.getTeamMembers(soumission.getEquipeId()), subject,
+                accessService.ms1UserId(authentication).orElse(null));
         boolean organizer = !serviceCredential && !author && !teamMember
                 && accessService.hasRole(authentication, "ORGANISATEUR")
                 && isOrganizerOf(authentication, soumission.getHackathonId());
@@ -247,29 +252,22 @@ public class SoumissionService {
 
     private boolean isOrganizerOf(Authentication authentication, Long hackathonId) {
         HackathonClient.HackathonInfo hackathon = remoteServices.getHackathon(hackathonId);
-        return hackathon != null && accessService.userId(authentication)
+        if (hackathon == null) {
+            return false;
+        }
+        String subject = accessService.keycloakId(authentication).orElse(null);
+        if (subject != null && subject.equals(hackathon.organisateurSub())) {
+            return true;
+        }
+        return accessService.ms1UserId(authentication)
                 .map(userId -> userId.equals(hackathon.organisateurId()))
                 .orElse(false);
     }
 
-    private boolean isTeamMember(List<Map<String, Object>> members, Long userId) {
+    private boolean isTeamMember(List<HackathonClient.MemberInfo> members, String subject, String ms1UserId) {
         return members != null && members.stream().anyMatch(member ->
-                scalarMatches(member.get("userId"), userId)
-                        || scalarMatches(member.get("utilisateurId"), userId));
-    }
-
-    private boolean scalarMatches(Object value, Long userId) {
-        if (value instanceof Number number) {
-            return number.longValue() == userId;
-        }
-        if (value instanceof String text) {
-            try {
-                return Long.parseLong(text) == userId;
-            } catch (NumberFormatException ignored) {
-                return false;
-            }
-        }
-        return false;
+                (subject != null && subject.equals(member.sub()))
+                        || (ms1UserId != null && ms1UserId.equals(member.utilisateurId())));
     }
 
     private boolean matchesInternalToken(String suppliedToken) {

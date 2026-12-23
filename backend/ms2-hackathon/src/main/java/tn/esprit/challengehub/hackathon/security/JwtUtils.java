@@ -22,6 +22,11 @@ public final class JwtUtils {
         return jwt.getClaimAsString("email");
     }
 
+    /** MS1 UUID used for persistent business records and portfolio delivery. */
+    public static String ms1UserId(Jwt jwt) {
+        return jwt.getClaimAsString("ms1_user_id");
+    }
+
     /** Value of the Authorization header to forward to MS1. */
     public static String bearer(Jwt jwt) {
         return "Bearer " + jwt.getTokenValue();

@@ -247,7 +247,7 @@ def lister_executions(
 
 @router.get(
     "/meilleures",
-    dependencies=[Depends(require_operator)],
+    dependencies=[Depends(require_submission_service)],
     response_model=list[ExecutionOut],
     tags=["06 · Résultats et notifications"],
     summary="Meilleure exécution terminée par équipe pour un problème",

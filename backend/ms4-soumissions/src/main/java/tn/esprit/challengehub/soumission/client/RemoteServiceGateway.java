@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 import tn.esprit.challengehub.soumission.exception.RemoteServiceUnavailableException;
 
 import java.util.List;
-import java.util.Map;
 
 @Component
 public class RemoteServiceGateway {
@@ -28,13 +27,18 @@ public class RemoteServiceGateway {
     }
 
     @CircuitBreaker(name = "hackathonService", fallbackMethod = "inscriptionsFallback")
-    public List<Map<String, Object>> getInscriptions(Long equipeId) {
-        return hackathonClient.getInscriptionsByTeam(equipeId);
+    public HackathonClient.RegistrationInfo getInscriptions(Long equipeId, Long hackathonId) {
+        return hackathonClient.getInscriptionsByTeam(equipeId, hackathonId);
     }
 
     @CircuitBreaker(name = "hackathonService", fallbackMethod = "membersFallback")
-    public List<Map<String, Object>> getTeamMembers(Long equipeId) {
+    public List<HackathonClient.MemberInfo> getTeamMembers(Long equipeId) {
         return hackathonClient.getTeamMembers(equipeId);
+    }
+
+    @CircuitBreaker(name = "hackathonService", fallbackMethod = "teamFallback")
+    public HackathonClient.TeamInfo getTeam(Long equipeId) {
+        return hackathonClient.getTeam(equipeId);
     }
 
     @CircuitBreaker(name = "problemeService", fallbackMethod = "problemeFallback")
@@ -56,11 +60,15 @@ public class RemoteServiceGateway {
         throw unavailable("hackathon-service", cause);
     }
 
-    private List<Map<String, Object>> membersFallback(Long equipeId, Throwable cause) {
+    private List<HackathonClient.MemberInfo> membersFallback(Long equipeId, Throwable cause) {
         throw unavailable("hackathon-service members", cause);
     }
 
-    private List<Map<String, Object>> inscriptionsFallback(Long equipeId, Throwable cause) {
+    private HackathonClient.TeamInfo teamFallback(Long equipeId, Throwable cause) {
+        throw unavailable("hackathon-service team", cause);
+    }
+
+    private HackathonClient.RegistrationInfo inscriptionsFallback(Long equipeId, Long hackathonId, Throwable cause) {
         throw unavailable("hackathon-service", cause);
     }
 

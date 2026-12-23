@@ -30,7 +30,8 @@ Chaque service documente son API : `springdoc-openapi` (Swagger UI sur `/swagger
 | `POST /api/equipes` | Créer une équipe | 201, 400 |
 | `POST /api/equipes/{id}/invitations` | Inviter un membre | 201, 404, 409 |
 | `POST /api/inscriptions` | Inscrire l'équipe au hackathon | 201, 403, 409 |
-| `GET /api/inscriptions?equipeId=` | Inscription d'une équipe (interne) | 200 |
+| `GET /api/inscriptions?equipeId=` | Objet d'inscription (rôle de service MS4/MS6) | 200 |
+| `GET /api/equipes/{id}/membres` | Membres, UUID MS1, sujet Keycloak et rôle CHEF/MEMBRE (MS4/MS6) | 200 |
 
 ### MS3 — Problèmes
 

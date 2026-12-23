@@ -35,7 +35,7 @@ export class Clients {
     throw new ServiceUnavailableException('Service indisponible: ' + service);
   }
 
-  async talentToken(): Promise<string> {
+  async serviceToken(): Promise<string> {
     if (this.token && this.token.expires > Date.now()) return 'Bearer ' + this.token.value;
     if (!process.env.MS6_CLIENT_SECRET) throw new ServiceUnavailableException('Compte de service MS6 non configuré');
     const response = await fetch(process.env.MS6_TOKEN_URI ||

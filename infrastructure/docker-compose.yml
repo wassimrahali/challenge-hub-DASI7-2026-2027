@@ -6,6 +6,7 @@ x-spring-common: &spring-common
     SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
     EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
+    KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/challengehub
   networks: [challengehub]
 
 services:
@@ -190,8 +191,6 @@ services:
     profiles: ["services"]
     environment:
       <<: *spring-env
-      KEYCLOAK_JWKS: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
-      KEYCLOAK_ISSUER: http://localhost:8180/realms/challengehub
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hackathon_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -227,7 +226,7 @@ services:
     environment:
       <<: *spring-env
       SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/soumission_db
-      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:-}"
+      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:?Set SOUMISSION_INTERNAL_TOKEN in infrastructure/.env}"
       SOUMISSION_EXECUTION_MODE: "${SOUMISSION_EXECUTION_MODE:-rabbitmq}"
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: challengehub
@@ -235,7 +234,7 @@ services:
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/challengehub
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/token
-      MS4_EXECUTION_CLIENT_SECRET: ${MS4_EXECUTION_CLIENT_SECRET:-}
+      MS4_EXECUTION_CLIENT_SECRET: ${MS4_EXECUTION_CLIENT_SECRET:?Set MS4_EXECUTION_CLIENT_SECRET in infrastructure/.env}
     ports: ["8084:8084"]
     depends_on:
       mongo: { condition: service_started }
@@ -252,10 +251,10 @@ services:
       EUREKA_SERVER: http://eureka-server:8761/eureka/
       SPRING_PROFILES_ACTIVE: "${MS5_FEIGN_PROFILE:-default}"
       MS5_MS3_CLIENT_ID: "${MS5_MS3_CLIENT_ID:-execution-feign}"
-      MS5_MS3_CLIENT_SECRET: "${MS5_MS3_CLIENT_SECRET:-}"
-      EXECUTION_FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:-}"
-      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:-}"
-      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:-}"
+      MS5_MS3_CLIENT_SECRET: "${MS5_MS3_CLIENT_SECRET:?Set MS5_MS3_CLIENT_SECRET in infrastructure/.env}"
+      EXECUTION_FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:?Set MS5_FEIGN_INTERNAL_TOKEN in infrastructure/.env}"
+      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:?Set SOUMISSION_INTERNAL_TOKEN in infrastructure/.env}"
+      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:?Set CLASSEMENT_INTERNAL_TOKEN in infrastructure/.env}"
     depends_on:
       - eureka-server
     networks: [challengehub]
@@ -272,9 +271,9 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       DISCOVER_DEPENDENCIES: "${MS5_DISCOVER_DEPENDENCIES:-true}"
       FEIGN_URL: "${MS5_FEIGN_URL-http://execution-feign:8080}"
-      FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:-}"
-      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:-}"
-      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:-}"
+      FEIGN_INTERNAL_TOKEN: "${MS5_FEIGN_INTERNAL_TOKEN:?Set MS5_FEIGN_INTERNAL_TOKEN in infrastructure/.env}"
+      SOUMISSION_INTERNAL_TOKEN: "${SOUMISSION_INTERNAL_TOKEN:?Set SOUMISSION_INTERNAL_TOKEN in infrastructure/.env}"
+      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:?Set CLASSEMENT_INTERNAL_TOKEN in infrastructure/.env}"
       RABBITMQ_URL: "amqp://challengehub:${RABBITMQ_PASSWORD:-challengehub-local}@rabbitmq:5672/"
       KEYCLOAK_ISSUER: "${MS5_KEYCLOAK_ISSUER:-http://localhost:8180/realms/challengehub}"
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
@@ -309,12 +308,15 @@ services:
     profiles: ["services"]
     restart: unless-stopped
     environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      APP_NAME: classement-service
+      APP_PROFILE: default
       EUREKA_SERVER: http://eureka-server:8761/eureka/
       INSTANCE_HOST: classement-service
-      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:-}"
+      CLASSEMENT_INTERNAL_TOKEN: "${CLASSEMENT_INTERNAL_TOKEN:?Set CLASSEMENT_INTERNAL_TOKEN in infrastructure/.env}"
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
       RABBITMQ_URL: "amqp://challengehub:${RABBITMQ_PASSWORD:-challengehub-local}@rabbitmq:5672/"
-      MS6_CLIENT_SECRET: "${MS6_CLIENT_SECRET:-}"
+      MS6_CLIENT_SECRET: "${MS6_CLIENT_SECRET:?Set MS6_CLIENT_SECRET in infrastructure/.env}"
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/classement_db
     ports: ["8086:8086"]
     depends_on:

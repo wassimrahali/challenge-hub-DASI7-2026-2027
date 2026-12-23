@@ -6,7 +6,6 @@ import static org.mockito.Mockito.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,9 +41,12 @@ class SoumissionApplicationTests {
     void setup() {
         service = new SoumissionService(repository,remote,rabbit,new SecurityAccessService(),
                 "rabbitmq","challengehub.submissions","submission.created","internal-secret",true);
-        when(remote.getHackathon(1L)).thenReturn(new HackathonClient.HackathonInfo(1L,9L,"EN_COURS"));
-        when(remote.getInscriptions(3L)).thenReturn(List.of(Map.of("hackathonId",1L,"equipeId",3L)));
-        when(remote.getTeamMembers(3L)).thenReturn(List.of(Map.of("utilisateurId",12L)));
+        when(remote.getHackathon(1L)).thenReturn(new HackathonClient.HackathonInfo(
+                1L,"9","organizer-sub","EN_COURS","Test Hackathon"));
+        when(remote.getInscriptions(3L,1L)).thenReturn(new HackathonClient.RegistrationInfo(1L,3L,1L,null));
+        when(remote.getTeam(3L)).thenReturn(new HackathonClient.TeamInfo(3L,"Team","participant-sub"));
+        when(remote.getTeamMembers(3L)).thenReturn(List.of(
+                new HackathonClient.MemberInfo("12","participant@example.test","participant-sub","CHEF")));
         when(remote.getProbleme(2L)).thenReturn(new ProblemeClient.ProblemeInfo(2L,1L,List.of(Langage.PYTHON)));
         when(repository.save(any())).thenAnswer(call -> { Soumission value=call.getArgument(0); value.setId("s1");return value; });
         stored=new Soumission("s1",1L,2L,3L,12L,Langage.PYTHON,"print(1)",LocalDateTime.now(),StatutSoumission.EN_ATTENTE);
@@ -58,22 +60,32 @@ class SoumissionApplicationTests {
                 any(ExecutionTrigger.class),any(MessagePostProcessor.class));
     }
     @Test void rejectsRegistrationForAnotherHackathon() {
-        when(remote.getInscriptions(3L)).thenReturn(List.of(Map.of("hackathonId",99L,"equipeId",3L)));
+        when(remote.getInscriptions(3L,1L)).thenReturn(new HackathonClient.RegistrationInfo(1L,3L,99L,null));
         assertThatThrownBy(()->service.create(request,identity("PARTICIPANT"))).isInstanceOf(ResponseStatusException.class);
         verify(repository,never()).save(any());
     }
     @Test void rejectsAnotherTeam() {
-        when(remote.getInscriptions(3L)).thenReturn(List.of(Map.of("hackathonId",1L,"equipeId",99L)));
+        when(remote.getInscriptions(3L,1L)).thenReturn(new HackathonClient.RegistrationInfo(1L,99L,1L,null));
         assertThatThrownBy(()->service.create(request,identity("PARTICIPANT"))).isInstanceOf(ResponseStatusException.class);
         verify(repository,never()).save(any());
     }
     @Test void rejectsParticipantOutsideTeam() {
-        when(remote.getTeamMembers(3L)).thenReturn(List.of(Map.of("utilisateurId",99L)));
+        when(remote.getTeamMembers(3L)).thenReturn(List.of(
+                new HackathonClient.MemberInfo("99","other@example.test","other-sub","CHEF")));
         assertThatThrownBy(()->service.create(request,identity("PARTICIPANT"))).isInstanceOf(ResponseStatusException.class);
         verify(repository,never()).save(any());
     }
+    @Test void rejectsTeamMemberWhoIsNotTheLeader() {
+        when(remote.getTeam(3L)).thenReturn(new HackathonClient.TeamInfo(3L,"Team","other-sub"));
+        when(remote.getTeamMembers(3L)).thenReturn(List.of(
+                new HackathonClient.MemberInfo("12","participant@example.test","participant-sub","MEMBRE")));
+        assertThatThrownBy(()->service.create(request,identity("PARTICIPANT")))
+                .isInstanceOf(ResponseStatusException.class);
+        verify(repository,never()).save(any());
+    }
     @Test void ignoresUnrelatedNumericFieldsInMembership() {
-        when(remote.getTeamMembers(3L)).thenReturn(List.of(Map.of("id",12L,"equipeId",12L,"userId",99L)));
+        when(remote.getTeamMembers(3L)).thenReturn(List.of(
+                new HackathonClient.MemberInfo("99","other@example.test","other-sub","MEMBRE")));
         assertThatThrownBy(()->service.create(request,identity("PARTICIPANT"))).isInstanceOf(ResponseStatusException.class);
     }
     @Test void internalReadAndPatchRequireCredential() {

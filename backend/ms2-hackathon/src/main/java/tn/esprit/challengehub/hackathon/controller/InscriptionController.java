@@ -46,6 +46,7 @@ public class InscriptionController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('MS4','MS6')")
     @Operation(summary = "Inscription d'une équipe (interne : appelé par MS4)",
             description = "Endpoint interne, appelé uniquement par MS4 à chaque soumission. "
                     + "Sans hackathonId, renvoie la dernière inscription de l'équipe.")

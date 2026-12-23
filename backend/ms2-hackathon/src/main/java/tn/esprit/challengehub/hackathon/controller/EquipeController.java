@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.challengehub.hackathon.dto.EquipeRequest;
 import tn.esprit.challengehub.hackathon.dto.EquipeResponse;
+import tn.esprit.challengehub.hackathon.dto.EquipeResponse.MembreResponse;
 import tn.esprit.challengehub.hackathon.dto.InvitationRequest;
 import tn.esprit.challengehub.hackathon.dto.InvitationResponse;
 import tn.esprit.challengehub.hackathon.service.EquipeService;
@@ -24,7 +25,6 @@ import tn.esprit.challengehub.hackathon.service.EquipeService;
 @RestController
 @RequestMapping("/api/equipes")
 @Tag(name = "Equipes")
-@PreAuthorize("hasAnyRole('PARTICIPANT','ADMIN','ORGANISATEUR')")
 public class EquipeController {
 
     private final EquipeService service;
@@ -35,6 +35,7 @@ public class EquipeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('PARTICIPANT','ADMIN')")
     @Operation(summary = "Créer une équipe (le créateur devient chef d'équipe)")
     @ApiResponse(responseCode = "201", description = "Équipe créée")
     @ApiResponse(responseCode = "400", description = "Corps invalide")
@@ -44,6 +45,7 @@ public class EquipeController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PARTICIPANT','ADMIN','ORGANISATEUR','MS4','MS6')")
     @Operation(summary = "Détail d'une équipe")
     @ApiResponse(responseCode = "200", description = "Équipe")
     @ApiResponse(responseCode = "401", description = "Non authentifié")
@@ -52,8 +54,20 @@ public class EquipeController {
         return service.findById(id);
     }
 
+    @GetMapping("/{id}/membres")
+    @PreAuthorize("hasAnyRole('MS4','MS6')")
+    @Operation(summary = "Lister les membres d'une équipe (interne : MS4 et MS6)",
+            description = "Retourne l'UUID MS1, le sujet Keycloak, l'email et le rôle CHEF ou MEMBRE.")
+    @ApiResponse(responseCode = "200", description = "Membres de l'équipe")
+    @ApiResponse(responseCode = "403", description = "Rôle de service requis")
+    @ApiResponse(responseCode = "404", description = "Équipe introuvable")
+    public java.util.List<MembreResponse> membres(@PathVariable Long id) {
+        return service.findMembers(id);
+    }
+
     @PostMapping("/{id}/invitations")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('PARTICIPANT','ADMIN')")
     @Operation(summary = "Inviter un membre (chef d'équipe)",
             description = "Vérifie auprès de MS1 que l'utilisateur existe.")
     @ApiResponse(responseCode = "201", description = "Invitation créée")
@@ -69,6 +83,7 @@ public class EquipeController {
     }
 
     @PostMapping("/{id}/invitations/{invitationId}/accepter")
+    @PreAuthorize("hasAnyRole('PARTICIPANT','ADMIN')")
     @Operation(summary = "Accepter une invitation (utilisateur invité)")
     @ApiResponse(responseCode = "200", description = "Invitation acceptée, équipe mise à jour")
     @ApiResponse(responseCode = "401", description = "Non authentifié")

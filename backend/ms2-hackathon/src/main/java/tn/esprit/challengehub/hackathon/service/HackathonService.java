@@ -105,6 +105,10 @@ public class HackathonService {
 
     /** The organizer must exist in MS1, be validated, and be the connected user. MS1 down => 503. */
     private void verifierOrganisateur(String organisateurId, Jwt jwt) {
+        String tokenUserId = JwtUtils.ms1UserId(jwt);
+        if (tokenUserId == null || !tokenUserId.equals(organisateurId)) {
+            throw new ForbiddenException("L'organisateur doit correspondre au claim ms1_user_id");
+        }
         UtilisateurDto user;
         try {
             user = utilisateurClient.getById(organisateurId, JwtUtils.bearer(jwt));

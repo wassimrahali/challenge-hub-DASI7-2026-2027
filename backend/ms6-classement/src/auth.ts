@@ -30,12 +30,12 @@ export class Access {
     if (!claims.realm_access?.roles?.some((role: string) => ['MS5', 'ADMIN'].includes(role)))
       throw new ForbiddenException();
   }
-  async organizer(owner: unknown, authorization?: string) {
+  async organizer(ownerSub: unknown, authorization?: string) {
     const claims = await this.claims(authorization);
     const roles = claims.realm_access?.roles || [];
     if (roles.includes('ADMIN')) return;
-    if (!roles.includes('ORGANISATEUR') || claims.userId == null || owner == null
-        || String(claims.userId) !== String(owner))
+    if (!roles.includes('ORGANISATEUR') || claims.sub == null || ownerSub == null
+        || String(claims.sub) !== String(ownerSub))
       throw new ForbiddenException();
   }
 }
