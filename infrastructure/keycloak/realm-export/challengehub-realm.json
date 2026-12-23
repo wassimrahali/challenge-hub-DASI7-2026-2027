@@ -88,6 +88,36 @@
       ],
       "protocolMappers": [
         {
+          "name": "audience-user-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "user-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-hackathon-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "hackathon-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-soumission-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "soumission-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
           "name": "audience-execution-service",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
@@ -242,6 +272,16 @@
           }
         },
         {
+          "name": "audience-hackathon-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "hackathon-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
           "name": "audience-talent-service",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
@@ -274,6 +314,16 @@
         "email"
       ],
       "protocolMappers": [
+        {
+          "name": "audience-hackathon-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "hackathon-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
         {
           "name": "audience-execution-service",
           "protocol": "openid-connect",
@@ -315,11 +365,41 @@
       ],
       "protocolMappers": [
         {
+          "name": "audience-hackathon-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "hackathon-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
           "name": "audience-execution-service",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
           "config": {
             "included.client.audience": "execution-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-user-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "user-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-soumission-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "soumission-service",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
@@ -529,6 +609,26 @@
           "protocolMapper": "oidc-audience-mapper",
           "config": {
             "included.client.audience": "hackathon-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-user-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "user-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-soumission-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "soumission-service",
             "id.token.claim": "false",
             "access.token.claim": "true"
           }

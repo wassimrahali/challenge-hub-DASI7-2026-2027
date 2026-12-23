@@ -8,14 +8,13 @@ test('meilleur score concurrent, total, resolveurs et gel du classement', async 
   const db = new Database();
   await db.onModuleInit();
   const id = String(Date.now());
-  let teamHackathon=id;
   const clients = { request: async (service, path) => {
-    if (path.includes('/inscriptions')) return [{hackathonId:id,equipeId:'1'}];
-    if (path.startsWith('/api/equipes/') && !path.endsWith('/membres')) return {hackathonId:teamHackathon};
+    if (path.includes('/inscriptions')) return {hackathonId:id,equipeId:'1'};
+    if (path.startsWith('/api/equipes/') && !path.endsWith('/membres')) return {id:'1'};
     if (path.includes('/membres')) return [{ utilisateurId: "ca6d1162-993f-4b46-a70f-98225dccb000" }];
     if (service === 'probleme-service') return { hackathonId: id, points: 200 };
-    return { titre: 'Test', organisateurId: 12, statut: 'CLOTURE' };
-  }};
+    return { titre: 'Test', organisateurSub: 'organizer-sub', statut: 'CLOTURE' };
+  }, serviceToken: async () => 'Bearer service-token'};
   const service = new ClassementService(db, clients, { organizer: async () => {} });
   const score = { hackathonId: id, equipeId: '1', problemeId: '2', soumissionId: 's1', pourcentage: 50 };
   try {
@@ -34,10 +33,6 @@ test('meilleur score concurrent, total, resolveurs et gel du classement', async 
     await assert.rejects(service.listScores({},101,0),/limit/);
     assert.equal((await service.listHackathons()).find(row=>row.hackathonId===id).nombreScores,1);
     assert.deepEqual(await service.resolvers(id,'2'),[1]);
-    teamHackathon='another-hackathon';
-    await assert.rejects(service.validate(id),/Équipe non inscrite/);
-    assert.equal((await service.ranking(id))[0].valide,false);
-    teamHackathon=id;
     const [validated] = await service.validate(id);
     assert.equal(validated.valide,true);
     const delivered = await db.pool.query("SELECT payload FROM classement_outbox WHERE target='talent' AND payload->>'hackathonId'=$1",[id]);

@@ -84,8 +84,9 @@ export class ClassementService {
     return result.rows.map(row => Number(row.equipe_id));
   }
   async validate(id: string, authorization?: string) {
-    const hackathon = await this.clients.request('hackathon-service','/api/hackathons/'+id);
-    await this.access.organizer(hackathon.organisateurId, authorization);
+    const serviceAuthorization = await this.clients.serviceToken();
+    const hackathon = await this.clients.request('hackathon-service','/api/hackathons/'+id, undefined, serviceAuthorization);
+    await this.access.organizer(hackathon.organisateurSub, authorization);
     if (!['TERMINE','TERMINEE','TERMINÉ','TERMINÉE','CLOTURE'].includes(hackathon.statut))
       throw new ConflictException('Le hackathon doit être terminé');
     return this.db.transaction(async client => {
@@ -95,12 +96,13 @@ export class ClassementService {
       if (!ranking.length) throw new NotFoundException('Classement vide');
       // Memberships are resolved before validating, so an absent MS2 leaves the board editable.
       for (const row of ranking) {
-        const team = await this.clients.request('hackathon-service','/api/equipes/'+row.equipeId);
-        const registrations = await this.clients.request('hackathon-service','/api/inscriptions?equipeId='+encodeURIComponent(row.equipeId));
-        if (String(team.hackathonId)!==id || !Array.isArray(registrations)
-            || !registrations.some((registration: any)=>String(registration.hackathonId)===id && String(registration.equipeId)===String(row.equipeId)))
+        const team = await this.clients.request('hackathon-service','/api/equipes/'+row.equipeId, undefined, serviceAuthorization);
+        const registration = await this.clients.request('hackathon-service','/api/inscriptions?equipeId='+encodeURIComponent(row.equipeId)
+          +'&hackathonId='+encodeURIComponent(id), undefined, serviceAuthorization);
+        if (!team || String(team.id)!==String(row.equipeId) || !registration
+            || String(registration.hackathonId)!==id || String(registration.equipeId)!==String(row.equipeId))
           throw new ConflictException('Équipe non inscrite au hackathon');
-        const members = await this.clients.request('hackathon-service','/api/equipes/'+row.equipeId+'/membres');
+        const members = await this.clients.request('hackathon-service','/api/equipes/'+row.equipeId+'/membres', undefined, serviceAuthorization);
         if (!Array.isArray(members) || !members.length) throw new ConflictException('Membres de l’équipe indisponibles');
         for (const member of members) {
           const userId = String(member.utilisateurId ?? member.userId ?? "");
@@ -117,8 +119,8 @@ export class ClassementService {
     });
   }
   async remove(id: string, team: string, problem: string, authorization?: string) {
-    const hackathon = await this.clients.request('hackathon-service','/api/hackathons/'+id);
-    await this.access.organizer(hackathon.organisateurId,authorization);
+    const hackathon = await this.clients.request('hackathon-service','/api/hackathons/'+id, undefined, await this.clients.serviceToken());
+    await this.access.organizer(hackathon.organisateurSub,authorization);
     return this.db.transaction(async client => {
       if ((await this.lock(client,id)).validated) throw new ConflictException('Classement validé');
       const deleted = await client.query('DELETE FROM classement_scores WHERE hackathon_id=$1 AND equipe_id=$2 AND probleme_id=$3 RETURNING *',[id,team,problem]);

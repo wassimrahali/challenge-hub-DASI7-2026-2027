@@ -37,6 +37,13 @@ public class SecurityAccessService {
         }
     }
 
+    public Optional<String> ms1UserId(Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
+            return Optional.ofNullable(jwt.getClaimAsString("ms1_user_id"));
+        }
+        return Optional.empty();
+    }
+
     public Optional<String> keycloakId(Authentication authentication) {
         if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
             return Optional.ofNullable(jwt.getSubject());

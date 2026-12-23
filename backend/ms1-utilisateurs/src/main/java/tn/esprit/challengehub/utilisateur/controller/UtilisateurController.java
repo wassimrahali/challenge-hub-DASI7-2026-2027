@@ -2,6 +2,7 @@ package tn.esprit.challengehub.utilisateur.controller;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -44,6 +45,7 @@ public class UtilisateurController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or #id == authentication.token.claims['ms1_user_id']")
     public UtilisateurResponse modifier(@PathVariable String id,
                                        @Valid @RequestBody UtilisateurUpdateRequest request) {
         return service.modifier(id, request);

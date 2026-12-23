@@ -8,6 +8,7 @@ import tn.esprit.challengehub.hackathon.dto.EquipeRequest;
 import tn.esprit.challengehub.hackathon.dto.EquipeResponse;
 import tn.esprit.challengehub.hackathon.dto.InvitationRequest;
 import tn.esprit.challengehub.hackathon.dto.InvitationResponse;
+import tn.esprit.challengehub.hackathon.dto.EquipeResponse.MembreResponse;
 import tn.esprit.challengehub.hackathon.dto.UtilisateurDto;
 import tn.esprit.challengehub.hackathon.entity.Equipe;
 import tn.esprit.challengehub.hackathon.entity.Invitation;
@@ -43,6 +44,10 @@ public class EquipeService {
     /** The caller becomes the team leader and first member. */
     @Transactional
     public EquipeResponse creer(EquipeRequest request, Jwt jwt) {
+        String utilisateurId = JwtUtils.ms1UserId(jwt);
+        if (utilisateurId == null || utilisateurId.isBlank()) {
+            throw new ForbiddenException("Le claim ms1_user_id est requis pour créer une équipe");
+        }
         Equipe equipe = new Equipe();
         equipe.setNom(request.nom());
         equipe.setChefSub(jwt.getSubject());
@@ -50,6 +55,7 @@ public class EquipeService {
 
         Membre chef = new Membre();
         chef.setEquipe(equipe);
+        chef.setUtilisateurId(utilisateurId);
         chef.setSub(jwt.getSubject());
         chef.setEmail(JwtUtils.email(jwt));
         equipe.getMembres().add(chef);
@@ -60,6 +66,15 @@ public class EquipeService {
     @Transactional(readOnly = true)
     public EquipeResponse findById(Long id) {
         return EquipeResponse.from(load(id));
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<MembreResponse> findMembers(Long id) {
+        Equipe equipe = load(id);
+        return equipe.getMembres().stream()
+                .map(m -> new MembreResponse(m.getUtilisateurId(), m.getEmail(), m.getSub(),
+                        m.getSub() != null && m.getSub().equals(equipe.getChefSub()) ? "CHEF" : "MEMBRE"))
+                .toList();
     }
 
     /** No @Transactional: contains a remote call to MS1. */
