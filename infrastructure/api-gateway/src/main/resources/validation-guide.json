@@ -1,0 +1,310 @@
+{
+  "title": "ChallengeHub · Validation des communications",
+  "description": "## Démonstration des communications et de la sécurité\n**1. Authorize → Keycloak** · client `challengehub-swagger` · **secret vide** · cocher `openid`.\n\n| Compte | Utilisation |\n|---|---|\n| `execution-demo` | Feign MS5, RabbitMQ et suivi des résultats |\n| `candidat-demo` | Création de la soumission MS4 et visibilité de son portfolio |\n| `organisateur-demo` | Problèmes, clôture/validation et recrutement |\n\n**2. OpenFeign** · ouvrir ce terminal avant Execute :\n```sh\ndocker compose -f infrastructure/docker-compose.yml logs -f --since 1m execution-feign probleme-service talent-service\n```\n`---> GET/PATCH/POST` = requête envoyée ; `<--- 200/201/204` = réponse reçue, avec sa durée.\n\n**3. RabbitMQ** · [ouvrir les queues](http://localhost:15672/#/queues). Charger cette page Swagger **avant** la pause du consumer, puis :\n```sh\ndocker compose -f infrastructure/docker-compose.yml stop execution-service\n```\nCréer la soumission dans la section 03 avec `candidat-demo`. Dans `execution.requests`, montrer **Ready ≥ 1**, **Consumers = 0**, puis **Get messages avec requeue activé**. Le JSON contient `soumissionId`.\n```sh\ndocker compose -f infrastructure/docker-compose.yml start execution-service\n```\nMontrer la consommation, les appels Feign, puis `execution.notifications` : événement `execution.completed` et même ID. Une queue vide après consommation est normale. Toujours redémarrer MS5, même si la démonstration est interrompue.\n\n**4. Données prêtes pour un nouveau passage** · hackathon **12**, problème **9**, équipe **6**. Aucune soumission créée lors de leur préparation. Vérifier le statut EN_COURS avant de soumettre. Après clôture, ce scénario ne peut plus servir à une nouvelle soumission.\n\n**5. Preuves déjà vérifiées** · scénario 11, exécution ACCEPTED à 100 %, classement validé et email reçu dans [Mailpit](http://localhost:8025). Les exemples de lecture pointent sur ce scénario historique ; pour la nouvelle action, recopier l’ID réellement retourné.\n\n**6. Sécurité** · sans token : 401 ; mauvais rôle : 403 ; routes internes : 403 via Gateway. Tester puis se reconnecter avec le bon compte. Le Bearer, les rôles de service et les secrets ne sont pas à saisir dans cette vue.\n\nEureka prouve la découverte ; les logs HTTP, les messages RabbitMQ et les données persistées prouvent les échanges. SMTP/Mailpit et RabbitMQ sont deux mécanismes de notification distincts. Si le registre vient de redémarrer, attendre sa stabilisation et recharger le catalogue.\n",
+  "sections": [
+    {
+      "name": "01 · Préparer et se connecter",
+      "description": "Commencer ici. GET scenarios fournit les étapes et JSON. Keycloak uniquement : client challengehub-swagger, secret vide, openid. Changer de compte avec Logout puis Authorize."
+    },
+    {
+      "name": "02 · OpenFeign — appel et réponse",
+      "description": "Synchrone : le demandeur attend HTTP. Ouvrir les logs avant Execute ; ---> montre la méthode et la destination, <--- montre le statut et la durée. Aucun token ni corps caché n’est journalisé."
+    },
+    {
+      "name": "03 · RabbitMQ — message et consommation",
+      "description": "Asynchrone : le producteur publie, le consumer travaille ensuite. 202 ne signifie pas terminé. Pour voir le message en attente, charger Swagger avant de mettre execution-service en pause, publier, inspecter RabbitMQ puis redémarrer le consumer."
+    },
+    {
+      "name": "04 · Résultats — preuves enregistrées",
+      "description": "Les valeurs par défaut relisent le scénario déjà terminé. Pour suivre une nouvelle soumission, remplacer son ID dans les lectures par celui retourné par MS4."
+    },
+    {
+      "name": "05 · Classement, Talent et email",
+      "description": "Après le score : clôturer puis valider. MS6 appelle MS2 et livre MS7. Le recrutement appelle MS1 par Feign puis envoie un email SMTP local. Un GET ne renvoie pas un nouvel email."
+    },
+    {
+      "name": "06 · Sécurité — refus attendus",
+      "description": "Sans connexion : 401 sur une route protégée. Mauvais rôle : 403. Les routes internes ci-dessous restent refusées par la Gateway, même avec un compte utilisateur connecté. Ne pas saisir de secret interne dans Swagger."
+    }
+  ],
+  "operations": {
+    "get /api/platform/scenarios": {
+      "section": "01 · Préparer et se connecter",
+      "summary": "Guide : étapes, JSON et preuves à montrer",
+      "description": "Lecture du guide uniquement ; aucune action métier exécutée.",
+      "account": "tous les comptes de démonstration"
+    },
+    "get /api/platform/services": {
+      "section": "01 · Préparer et se connecter",
+      "summary": "Eureka : vérifier les 7 services",
+      "description": "Les instances UP ne remplacent pas le test de l’appel métier.",
+      "account": "tous les comptes de démonstration"
+    },
+    "get /api/hackathons/{id}": {
+      "section": "01 · Préparer et se connecter",
+      "summary": "Prérequis : le hackathon doit être EN_COURS",
+      "description": "Vérifier ce statut avant de lancer la soumission préparée.",
+      "account": "organisateur-demo",
+      "parameters": {
+        "id": 12
+      }
+    },
+    "post /api/executions/evaluate/{probleme_id}": {
+      "section": "02 · OpenFeign — appel et réponse",
+      "summary": "MS5 → MS3 : lire les tests et évaluer le code",
+      "description": "Test synchrone sans écriture. Observer ProblemesClient#tests → GET MS3 → HTTP 200. Attendu : ACCEPTED, 100 %.",
+      "account": "execution-demo",
+      "parameters": {
+        "probleme_id": 9
+      },
+      "body": {
+        "langage": "PYTHON",
+        "code": "a,b=map(int,input().split())\nprint(a+b)"
+      }
+    },
+    "get /api/executions/communications/hackathons/{hackathon_id}": {
+      "section": "02 · OpenFeign — appel et réponse",
+      "summary": "MS5 → MS2 : lire le hackathon",
+      "description": "Observer HackathonsClient dans execution-feign : requête puis réponse HTTP. Aucune écriture.",
+      "account": "execution-demo",
+      "parameters": {
+        "hackathon_id": 12
+      }
+    },
+    "get /api/executions/communications/hackathons/{hackathon_id}/classement": {
+      "section": "02 · OpenFeign — appel et réponse",
+      "summary": "MS5 → MS2 + MS6 : deux appels synchrones",
+      "description": "Le champ servicesAppeles indique les dépendances. Les logs prouvent les deux réponses.",
+      "account": "execution-demo",
+      "parameters": {
+        "hackathon_id": 11
+      }
+    },
+    "post /api/soumissions": {
+      "section": "03 · RabbitMQ — message et consommation",
+      "summary": "1. Créer la soumission et publier dans RabbitMQ",
+      "description": "Avant Execute, arrêter uniquement execution-service pour voir le message en attente. Conserver id/soumissionId de la réponse 202. MS4 vérifie MS2/MS3 et publie automatiquement ; ne pas publier une deuxième demande pour cette même action. Ensuite redémarrer MS5.",
+      "account": "candidat-demo",
+      "body": {
+        "hackathonId": 12,
+        "problemeId": 9,
+        "equipeId": 6,
+        "langage": "PYTHON",
+        "code": "a,b=map(int,input().split())\nprint(a+b)"
+      }
+    },
+    "post /api/executions/requests": {
+      "section": "03 · RabbitMQ — message et consommation",
+      "summary": "2. Publication manuelle complémentaire — identifiant déjà traité",
+      "description": "Exemple volontairement historique : montre une publication RabbitMQ, sans réexécuter cette soumission déjà terminée (idempotence). Pour une nouvelle exécution complète, utiliser la création MS4 ci-dessus. 202 confirme la publication, pas la fin du traitement.",
+      "account": "execution-demo",
+      "body": {
+        "soumissionId": "6b2cac592d56dc669828fb6e"
+      }
+    },
+    "get /api/executions/{soumission_id}": {
+      "section": "04 · Résultats — preuves enregistrées",
+      "summary": "Exécution : verdict, pourcentage et score transmis",
+      "description": "Valeur préremplie = exécution historique réussie. Remplacer par le nouvel ID MS4 pour le passage en direct. Attendre TERMINEE, ACCEPTED, 100 %, scoreTransmis=true.",
+      "account": "execution-demo",
+      "parameters": {
+        "soumission_id": "6b2cac592d56dc669828fb6e"
+      }
+    },
+    "get /api/executions/communications/notifications": {
+      "section": "04 · Résultats — preuves enregistrées",
+      "summary": "Notifications : statut MS4 et confirmation RabbitMQ",
+      "description": "Filtrer par le même soumissionId. envoyee=true confirme l’envoi, pas la lecture par un consommateur externe de notification. Les reprises peuvent prendre une minute.",
+      "account": "execution-demo",
+      "parameters": {
+        "soumissionId": "6b2cac592d56dc669828fb6e",
+        "limit": 10
+      }
+    },
+    "get /api/soumissions/{id}": {
+      "section": "04 · Résultats — preuves enregistrées",
+      "summary": "MS4 : relire le statut persisté",
+      "description": "Attendu EXÉCUTÉE après traitement. Conserver le même identifiant dans Swagger et RabbitMQ.",
+      "account": "candidat-demo",
+      "parameters": {
+        "id": "6b2cac592d56dc669828fb6e"
+      }
+    },
+    "get /api/classements/scores": {
+      "section": "04 · Résultats — preuves enregistrées",
+      "summary": "MS6 : relire le score PostgreSQL",
+      "description": "Valeurs préremplies = scénario historique ; adapter hackathonId/equipeId pour la nouvelle soumission.",
+      "account": "organisateur-demo",
+      "parameters": {
+        "hackathonId": "11",
+        "equipeId": "5"
+      }
+    },
+    "get /api/classements/{hackathonId}": {
+      "section": "04 · Résultats — preuves enregistrées",
+      "summary": "MS6 : vérifier les points et le rang",
+      "description": "Le GET lit le classement ; il ne transmet pas de nouvelles participations.",
+      "account": "organisateur-demo",
+      "parameters": {
+        "hackathonId": "11"
+      }
+    },
+    "patch /api/hackathons/{id}/statut": {
+      "section": "05 · Classement, Talent et email",
+      "summary": "1. Clôturer le hackathon après réception du score",
+      "description": "Action finale : ne plus soumettre sur ce hackathon après cette étape. Vérifier d’abord la réussite de l’exécution et le score.",
+      "account": "organisateur-demo",
+      "parameters": {
+        "id": 12
+      },
+      "body": {
+        "statut": "CLOTURE"
+      }
+    },
+    "post /api/classements/{hackathonId}/validation": {
+      "section": "05 · Classement, Talent et email",
+      "summary": "2. MS6 → MS2 → MS7 : valider et livrer le portfolio",
+      "description": "Sans corps JSON. MS6 utilise son compte de service pour MS2 puis livre les participations MS7 par outbox HTTP authentifiée. Observer aussi classements.events dans RabbitMQ.",
+      "account": "organisateur-demo",
+      "parameters": {
+        "hackathonId": "12"
+      }
+    },
+    "get /api/portfolios/{userId}": {
+      "section": "05 · Classement, Talent et email",
+      "summary": "3. MS7 : relire la participation MongoDB",
+      "description": "Chercher la participation du hackathon du nouveau passage. Une courte attente peut être nécessaire.",
+      "account": "candidat-demo",
+      "parameters": {
+        "userId": "06d7c88b-c339-4163-a479-a1489769307b"
+      }
+    },
+    "patch /api/portfolios/{userId}/visibilite": {
+      "section": "05 · Classement, Talent et email",
+      "summary": "4. Consentement : rendre le portfolio visible",
+      "description": "Seul le propriétaire ou ADMIN peut modifier la visibilité.",
+      "account": "candidat-demo",
+      "parameters": {
+        "userId": "06d7c88b-c339-4163-a479-a1489769307b"
+      },
+      "body": {
+        "visible": true
+      }
+    },
+    "get /api/recrutements/candidats": {
+      "section": "05 · Classement, Talent et email",
+      "summary": "5. MS7 → MS6 : filtre top et résolveurs",
+      "description": "Observer ClassementClient dans talent-service : les appels HTTP puis leurs réponses.",
+      "account": "organisateur-demo",
+      "parameters": {
+        "hackathonId": 12,
+        "top": 1,
+        "problemeId": 9
+      }
+    },
+    "post /api/recrutements": {
+      "section": "05 · Classement, Talent et email",
+      "summary": "6. MS7 → MS1 → SMTP : programmer le contact",
+      "description": "Conserver l’ID retourné. Observer UtilisateurClient → MS1 → HTTP 200, puis le nouvel email dans Mailpit. SMTP local, aucun envoi internet.",
+      "account": "organisateur-demo",
+      "body": {
+        "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
+        "userId": "06d7c88b-c339-4163-a479-a1489769307b",
+        "hackathonId": 12
+      }
+    },
+    "get /api/recrutements/{id}": {
+      "section": "05 · Classement, Talent et email",
+      "summary": "7. Vérifier CONTACTE et la date d’envoi",
+      "description": "Valeur préremplie = candidature historique. Pour le nouveau contact, remplacer par l’ID retourné à l’étape précédente.",
+      "account": "organisateur-demo",
+      "parameters": {
+        "id": "6b2cac6158a5e43707233105"
+      }
+    },
+    "post /api/executions": {
+      "section": "06 · Sécurité — refus attendus",
+      "summary": "403 attendu — route interne protégée",
+      "description": "La Gateway refuse volontairement cette route. Son succès fonctionnel se démontre par le flux public MS4/RabbitMQ puis les lectures de résultat. Aucun secret interne à renseigner.",
+      "account": "tout compte utilisateur connecté",
+      "body": {
+        "soumissionId": "6b2cac592d56dc669828fb6e"
+      }
+    },
+    "post /api/classements/scores": {
+      "section": "06 · Sécurité — refus attendus",
+      "summary": "403 attendu — route interne protégée",
+      "description": "La Gateway refuse volontairement cette route. Son succès fonctionnel se démontre par le flux public MS4/RabbitMQ puis les lectures de résultat. Aucun secret interne à renseigner.",
+      "account": "tout compte utilisateur connecté",
+      "body": {
+        "hackathonId": 11,
+        "equipeId": 5,
+        "problemeId": 8,
+        "soumissionId": "6b2cac592d56dc669828fb6e",
+        "pourcentage": 100
+      }
+    },
+    "post /api/portfolios/participations": {
+      "section": "06 · Sécurité — refus attendus",
+      "summary": "403 attendu — route interne protégée",
+      "description": "La Gateway refuse volontairement cette route. Son succès fonctionnel se démontre par le flux public MS4/RabbitMQ puis les lectures de résultat. Aucun secret interne à renseigner.",
+      "account": "tout compte utilisateur connecté",
+      "body": {}
+    },
+    "get /api/executions": {
+      "section": "06 · Sécurité — refus attendus",
+      "summary": "401 sans token / 403 candidat / 200 opérateur",
+      "description": "Trois essais de lecture, sans modification : Logout puis Execute donne 401 ; Authorize avec candidat-demo donne 403 ; Authorize avec execution-demo donne 200. Aucun secret interne nécessaire.",
+      "account": "execution-demo pour le succès ; déconnecté ou candidat-demo pour les refus",
+      "parameters": {
+        "limit": 5
+      }
+    }
+  },
+  "prepare": {
+    "hackathonId": 12,
+    "problemeId": 9,
+    "equipeId": 6,
+    "userId": "06d7c88b-c339-4163-a479-a1489769307b",
+    "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
+    "statut": "EN_COURS",
+    "soumissionCreee": false,
+    "bodySoumission": {
+      "hackathonId": 12,
+      "problemeId": 9,
+      "equipeId": 6,
+      "langage": "PYTHON",
+      "code": "a,b=map(int,input().split())\nprint(a+b)"
+    }
+  },
+  "preuveHistorique": {
+    "checks": [
+      "MS1 reconstruite : lecture anonyme refusée (401), JWT utilisateur accepté (200).",
+      "MS2 reconstruite → MS1 protégée : création du hackathon avec UUID/sub réussie.",
+      "MS3 corrigée → nouvelle MS2 : création et lecture des tests autorisées par sub ; tests cachés masqués.",
+      "MS5 → MS3 via OpenFeign et runner isolé : ACCEPTED.",
+      "RabbitMQ : consommateur MS5 arrêté, message réel visible dans execution.requests puis réinséré (requeue).",
+      "MS4 reconstruite → RabbitMQ → MS5 → Feign MS4/MS3 → MS6 : résultat et notifications persistés, statut MS4 EXÉCUTÉE.",
+      "MS6 reconstruite → MS2 avec token de service → MS7 : classement validé et participation MongoDB enregistrée.",
+      "MS7 → MS6 via Feign : filtrage du candidat visible réussi.",
+      "MS7 → MS1 protégée avec client_credentials → SMTP Mailpit : candidature CONTACTE et email du scénario reçu."
+    ],
+    "hackathonId": 11,
+    "problemeId": 8,
+    "equipeId": 5,
+    "soumissionId": "6b2cac592d56dc669828fb6e",
+    "preuveRabbitMQ": {
+      "consumersPendantPause": 0,
+      "messagesReadyPendantPause": 1,
+      "messageObserveEtReinsere": {
+        "soumissionId": "6b2cac592d56dc669828fb6e"
+      }
+    },
+    "verdict": "ACCEPTED",
+    "pourcentage": "100.00",
+    "candidatureId": "6b2cac6158a5e43707233105",
+    "mailpitMessageId": "2WubYbhwHDaMCHxnpKwnNs",
+    "dateContact": "2026-12-24T05:23:47.906",
+    "statut": "SUCCES"
+  }
+}

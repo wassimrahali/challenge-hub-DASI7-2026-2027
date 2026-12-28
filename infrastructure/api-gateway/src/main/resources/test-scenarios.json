@@ -1,5 +1,5 @@
 {
-  "mode": "Catalogue de tests : aucune action exécutée par cette lecture",
+  "mode": "Guide de validation Feign, RabbitMQ et sécurité : cette lecture seule ne lance aucun traitement.",
   "connexion": {
     "clientId": "challengehub-swagger",
     "secret": "laisser vide",
@@ -24,18 +24,16 @@
     ]
   },
   "demoExistante": {
-    "hackathonId": 8,
-    "problemeId": 5,
-    "equipeId": 2,
-    "soumissionId": "6b27852844637c4975e31e4d",
+    "hackathonId": 11,
+    "problemeId": 8,
+    "equipeId": 5,
+    "soumissionId": "6b2cac592d56dc669828fb6e",
+    "candidatureId": "6b2cac6158a5e43707233105",
     "userId": "06d7c88b-c339-4163-a479-a1489769307b",
     "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
-    "candidatureId": "6b27854c14f2ea6f1bfdbcea",
     "points": 150,
     "verdict": "ACCEPTED",
-    "smtp": "Mailpit local",
-    "gateway": "http://localhost:8080",
-    "ms4Modifie": false
+    "gateway": "http://localhost:8080"
   },
   "parMicroservice": [
     {
@@ -50,15 +48,15 @@
       "ms": "MS2",
       "test": "Hackathon et membres",
       "method": "GET",
-      "url": "/api/equipes/2/membres",
+      "url": "/api/equipes/5",
       "body": null,
-      "verification": "Membre réel UUID MS1. Vérifier aussi /api/inscriptions?equipeId=2 et /api/hackathons/8."
+      "verification": "Détail équipe avec un compte utilisateur autorisé ; la liste interne des membres est réservée MS4/MS6."
     },
     {
       "ms": "MS3",
       "test": "Problème et inputs visibles",
       "method": "GET",
-      "url": "/api/problemes/5/exemples",
+      "url": "/api/problemes/8/exemples",
       "body": null,
       "verification": "Un cas visible avec entree et sortieAttendue. Les cas cachés ne sont pas exposés par cette route."
     },
@@ -66,37 +64,37 @@
       "ms": "MS4",
       "test": "Lecture de la soumission de test",
       "method": "GET",
-      "url": "/api/soumissions/6b27852844637c4975e31e4d",
+      "url": "/api/soumissions/6b2cac592d56dc669828fb6e",
       "body": null,
-      "verification": "Se connecter avec candidat-demo : soumission réellement créée par ce candidat, code et statut EXÉCUTÉE. Son id est identique au soumissionId dans MS5/MS6."
+      "verification": "Lecture du scénario historique vérifié. Pour une nouvelle action, utiliser les identifiants réellement retournés. Compte selon la connexion décrite."
     },
     {
       "ms": "MS5",
       "test": "Exécution enregistrée et notifications",
       "method": "GET",
-      "url": "/api/executions/6b27852844637c4975e31e4d",
+      "url": "/api/executions/6b2cac592d56dc669828fb6e",
       "body": null,
-      "verification": "Compte execution-demo ou candidat propriétaire : TERMINEE, ACCEPTED, scoreTransmis=true. Filtrer aussi GET /api/executions?soumissionId=6b27852844637c4975e31e4d"
+      "verification": "Lecture du scénario historique vérifié. Pour une nouvelle action, utiliser les identifiants réellement retournés. Compte selon la connexion décrite."
     },
     {
       "ms": "MS6",
       "test": "Score et rang persistés",
       "method": "GET",
-      "url": "/api/classements/8",
+      "url": "/api/classements/11",
       "body": null,
-      "verification": "Équipe 2, 150 points, rang 1, valide=true. /api/classements/scores?hackathonId=8 montre la même soumission réelle MS4."
+      "verification": "Lecture du scénario historique vérifié. Pour une nouvelle action, utiliser les identifiants réellement retournés. Compte selon la connexion décrite."
     },
     {
       "ms": "MS7",
       "test": "Candidature persistée et SMTP",
       "method": "GET",
-      "url": "/api/recrutements/6b27854c14f2ea6f1bfdbcea",
+      "url": "/api/recrutements/6b2cac6158a5e43707233105",
       "body": null,
       "verification": "Compte organisateur-demo : CONTACTE et dateContact. Email initial dans Mailpit http://localhost:8025. Aucune nouvelle émission pendant ce GET."
     }
   ],
   "nouveauParcours": {
-    "attention": "Les hackathons de démonstration 7 et 8 sont clôturés. Créer un nouveau hackathon. Les chaînes $... sont des variables du parcours : remplacer chacune par la valeur retournée avant de copier le JSON dans une opération. Aucun endpoint ne substitue ces variables automatiquement.",
+    "attention": "Le scénario préparé EN_COURS est fourni dans demoPrete. Les scénarios historiques sont clôturés. Pour repartir de zéro, suivre les étapes ci-dessous ; remplacer chaque $variable par la valeur réellement retournée avant Execute. Les UUID MS1 sont distincts du sub Keycloak.",
     "etapes": [
       {
         "ms": "MS2",
@@ -106,8 +104,8 @@
         "body": {
           "titre": "Nouveau test global",
           "description": "Parcours des sept microservices",
-          "organisateurId": 1,
-          "dateDebut": "2026-12-21T09:00:00",
+          "organisateurId": "025c1186-f227-4052-898f-473ac6c11738",
+          "dateDebut": "2026-12-30T09:00:00",
           "dureeHeures": 24,
           "tailleMaxEquipe": 4,
           "prix": 1000
@@ -163,25 +161,21 @@
       },
       {
         "ms": "MS2",
-        "compte": "organisateur-demo",
+        "compte": "candidat-demo",
         "method": "POST",
         "url": "/api/equipes",
         "body": {
-          "hackathonId": "$hackathonId",
-          "nom": "Équipe Swagger global"
+          "nom": "Équipe validation"
         },
         "conserver": "id → $equipeId"
       },
       {
         "ms": "MS2",
-        "compte": "organisateur-demo",
-        "method": "POST",
-        "url": "/api/equipes/$equipeId/membres",
-        "body": {
-          "utilisateurId": "06d7c88b-c339-4163-a479-a1489769307b",
-          "userId": 2
-        },
-        "communication": "MS2 → MS1 via Eureka ; userId 2 correspond au compte candidat-demo"
+        "compte": "candidat-demo",
+        "method": "GET",
+        "url": "/api/equipes/$equipeId",
+        "body": null,
+        "verification": "Le créateur est chef ; son UUID MS1 et son sub figurent parmi les membres. Aucun ajout direct de membre : utiliser invitations/acceptation pour une équipe à plusieurs."
       },
       {
         "ms": "MS2",
@@ -194,7 +188,7 @@
       },
       {
         "ms": "MS2",
-        "compte": "organisateur-demo",
+        "compte": "candidat-demo",
         "method": "POST",
         "url": "/api/inscriptions",
         "body": {
@@ -257,7 +251,7 @@
         "method": "POST",
         "url": "/api/classements/$hackathonId/validation",
         "body": null,
-        "communication": "MS6 → MS2 pour équipes/inscriptions/membres → MS7 avec JWT MS6 et reprise outbox"
+        "communication": "MS6 → MS2 avec compte de service puis MS7 par HTTP authentifié et outbox."
       },
       {
         "ms": "MS7",
@@ -320,7 +314,7 @@
     },
     {
       "method": "POST",
-      "url": "/api/executions/evaluate/5",
+      "url": "/api/executions/evaluate/9",
       "compte": "execution-demo",
       "body": {
         "langage": "PYTHON",
@@ -333,10 +327,10 @@
       "url": "/api/executions/requests",
       "compte": "execution-demo",
       "body": {
-        "soumissionId": "$soumissionIdReelMS4"
+        "soumissionId": "6b2cac592d56dc669828fb6e"
       },
       "communication": "Publisher RabbitMQ → consumer MS5 → Feign MS4/MS3 → score MS6",
-      "attention": "202 confirme la publication. Une soumission déjà exécutée ne sera pas rejouée. Utiliser une soumission réelle, pas une chaîne d’exemple."
+      "attention": "ID historique déjà traité : publication possible, sans nouvelle exécution. Pour une nouvelle exécution utiliser POST /api/soumissions avec demoPrete.bodySoumission."
     }
   ],
   "infrastructure": {
@@ -345,5 +339,66 @@
     "rabbitmq": "http://localhost:15672 — execution.requests, execution.notifications, execution.failed, problemes.events, classements.events",
     "smtp": "http://localhost:8025 — capture locale uniquement",
     "simulation": "http://localhost:3000 — relecture visuelle, sans nouvelle écriture"
-  }
+  },
+  "demoPrete": {
+    "hackathonId": 12,
+    "problemeId": 9,
+    "equipeId": 6,
+    "userId": "06d7c88b-c339-4163-a479-a1489769307b",
+    "entrepriseId": "025c1186-f227-4052-898f-473ac6c11738",
+    "statut": "EN_COURS",
+    "soumissionCreee": false,
+    "bodySoumission": {
+      "hackathonId": 12,
+      "problemeId": 9,
+      "equipeId": 6,
+      "langage": "PYTHON",
+      "code": "a,b=map(int,input().split())\nprint(a+b)"
+    }
+  },
+  "validation": {
+    "swagger": "http://localhost:8080/swagger-ui.html",
+    "definition": "Validation - Communications",
+    "logs": "docker compose -f infrastructure/docker-compose.yml logs -f --since 1m execution-feign probleme-service talent-service",
+    "pauseConsumer": "docker compose -f infrastructure/docker-compose.yml stop execution-service",
+    "repriseConsumer": "docker compose -f infrastructure/docker-compose.yml start execution-service",
+    "precautions": [
+      "Charger Swagger avant la pause du consommateur.",
+      "Get messages dans RabbitMQ avec requeue activé.",
+      "Redémarrer MS5 même si la démonstration est interrompue.",
+      "202 = publication acceptée ; suivre le résultat séparément.",
+      "Une soumission déjà traitée n’est pas réexécutée."
+    ],
+    "preuves": [
+      "execution.requests : Ready ≥ 1 et Consumers = 0 pendant la pause.",
+      "Après reprise : consommation, appels Feign et réponse HTTP.",
+      "execution.notifications : execution.completed avec le même soumissionId.",
+      "MS5 TERMINEE, scoreTransmis=true ; MS4 EXÉCUTÉE ; score MS6.",
+      "MS7 CONTACTE + email visible dans Mailpit."
+    ]
+  },
+  "securite": [
+    {
+      "test": "Sans token",
+      "method": "GET",
+      "url": "/api/executions",
+      "attendu": 401
+    },
+    {
+      "test": "Mauvais rôle : candidat-demo",
+      "method": "POST",
+      "url": "/api/executions/evaluate/9",
+      "body": {
+        "langage": "PYTHON",
+        "code": "a,b=map(int,input().split())\nprint(a+b)"
+      },
+      "attendu": 403
+    },
+    {
+      "test": "Route interne via Gateway",
+      "method": "POST",
+      "url": "/api/classements/scores",
+      "attendu": 403
+    }
+  ]
 }

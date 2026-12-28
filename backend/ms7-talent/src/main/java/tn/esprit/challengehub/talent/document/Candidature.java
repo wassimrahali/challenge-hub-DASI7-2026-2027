@@ -18,8 +18,12 @@ public class Candidature {
     private Long hackathonId;
     private StatutCandidature statut;
     private LocalDateTime dateContact;
+    // Persisted by Spring Data; MailRetryScheduler accesses these fields through Criteria/Update.
+    @SuppressWarnings("unused")
     private boolean mailPending;
+    @SuppressWarnings("unused")
     private LocalDateTime mailNextAttempt;
+    @SuppressWarnings("unused")
     private LocalDateTime mailLockedUntil;
     private int mailAttempts;
     public void scheduleMail() { mailPending=true; mailNextAttempt=LocalDateTime.now(); dateContact=null; }

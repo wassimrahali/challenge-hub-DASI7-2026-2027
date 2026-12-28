@@ -17,19 +17,19 @@ public class HackathonAccess {
     private final HackathonClient hackathons;
 
     public void verifyWrite(Long hackathonId) {
-        Long ownerId;
+        String ownerSub;
         try {
             var hackathon = hackathons.findById(hackathonId);
-            if (hackathon == null || hackathon.organisateurId() == null) {
+            if (hackathon == null || hackathon.organisateurSub() == null || hackathon.organisateurSub().isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Réponse MS2 incomplète");
             }
-            ownerId = hackathon.organisateurId();
+            ownerSub = hackathon.organisateurSub();
         } catch (FeignException.NotFound exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Hackathon introuvable", exception);
         } catch (FeignException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "MS2 indisponible", exception);
         }
-        if (!hasRole("ADMIN") && !ownerIdMatches(ownerId)) {
+        if (!hasRole("ADMIN") && !ownerIdMatches(ownerSub)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès réservé à l’organisateur du hackathon");
         }
     }
@@ -40,13 +40,12 @@ public class HackathonAccess {
         }
     }
 
-    private boolean ownerIdMatches(Long ownerId) {
+    private boolean ownerIdMatches(String ownerSub) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (!(authentication instanceof JwtAuthenticationToken token) || ownerId == null) {
+        if (!(authentication instanceof JwtAuthenticationToken token) || ownerSub == null) {
             return false;
         }
-        Object userId = token.getToken().getClaims().get("userId");
-        return hasRole("ORGANISATEUR") && ownerId.toString().equals(String.valueOf(userId));
+        return hasRole("ORGANISATEUR") && ownerSub.equals(token.getToken().getSubject());
     }
 
     private boolean hasRole(String role) {

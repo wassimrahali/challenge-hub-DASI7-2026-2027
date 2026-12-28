@@ -68,11 +68,30 @@ class ProblemeApplicationTests {
         sql.update("delete from cas_de_test");
         sql.update("delete from problemes");
         events.deleteAll();
-        when(hackathons.findById(7L)).thenReturn(new HackathonClient.HackathonOwner(12L));
+        when(hackathons.findById(7L)).thenReturn(new HackathonClient.HackathonOwner(
+                "025c1186-f227-4052-898f-473ac6c11738", "organisateur"));
         token("organisateur", "ORGANISATEUR", 12);
         token("autre", "ORGANISATEUR", 34);
         token("participant", "PARTICIPANT", 56);
         token("execution", "MS5", 0);
+    }
+
+    @Test
+    void organizerSubjectWorksWithoutLegacyNumericClaims() throws Exception {
+        when(jwtDecoder.decode("organisateur")).thenReturn(Jwt.withTokenValue("organisateur").header("alg", "RS256")
+                .subject("organisateur").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60))
+                .claim("realm_access", Map.of("roles", List.of("ORGANISATEUR"))).build());
+        createProblem();
+    }
+
+    @Test
+    void numericClaimCannotImpersonateTheOrganizerSubject() throws Exception {
+        token("usurpateur", "ORGANISATEUR", 12);
+        mvc.perform(post("/api/problemes").header("Authorization", "Bearer usurpateur")
+                        .contentType("application/json").content(PROBLEM))
+                .andExpect(status().isForbidden());
+        assertThat(json.readValue("{\"organisateurId\":\"025c1186-f227-4052-898f-473ac6c11738\",\"organisateurSub\":\"organisateur\"}",
+                HackathonClient.HackathonOwner.class).organisateurSub()).isEqualTo("organisateur");
     }
 
     @Test

@@ -9,5 +9,5 @@ public interface HackathonClient {
     @GetMapping("/api/hackathons/{id}")
     HackathonOwner findById(@PathVariable("id") Long id);
 
-    record HackathonOwner(Long organisateurId) {}
+    record HackathonOwner(String organisateurId, String organisateurSub) {}
 }

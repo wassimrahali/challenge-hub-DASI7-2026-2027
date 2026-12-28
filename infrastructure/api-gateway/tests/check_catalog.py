@@ -38,4 +38,10 @@ for name,path in [('MS1','/user-service/v3/api-docs'),('MS2','/hackathon-service
     with urlopen(BASE+path,timeout=30) as response:
         doc=json.load(response)
     assert doc.get('paths'),name
+    assert doc.get('servers', [{}])[0].get('url') == '/', (name, 'Swagger must use the Gateway origin')
+    for path,item in doc['paths'].items():
+        assert 'servers' not in item, (name,path,'path overrides the Gateway origin')
+        for method,operation in item.items():
+            if method in ('get','post','put','patch','delete','head','options','trace'):
+                assert 'servers' not in operation, (name,path,'operation overrides the Gateway origin')
     print(name,'documentation disponible')

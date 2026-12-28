@@ -1,3 +1,5 @@
+> **Guide historique.** Pour la démonstration avec les contrats actuels MS2/MS4 et le Swagger professionnel, utiliser [soutenance-communications.md](soutenance-communications.md) et la définition **Validation - Communications**. Les anciens identifiants et certaines étapes de ce document ne s’appliquent plus à une nouvelle création.
+
 # Communications complètes — Problèmes, Classement et Talent
 
 Les communications du scénario ci-dessous ont été testées avec les services réels

@@ -98,7 +98,7 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     disable-swagger-default-url: true
-    urls-primary-name: Application complète
+    urls-primary-name: Validation - Communications
     doc-expansion: none
     display-request-duration: true
     filter: true
@@ -109,6 +109,8 @@ springdoc:
       additional-query-string-params:
         prompt: login
     urls:
+      - name: Validation - Communications
+        url: /openapi/validation.json
       - name: Application complète
         url: /openapi/application.json
       - name: MS1 - Utilisateurs

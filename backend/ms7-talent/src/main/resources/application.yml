@@ -73,3 +73,7 @@ spring.cloud.openfeign.client.config.default.read-timeout: 3000
 # BASIC only: HTTP method, URL, response status and duration; no headers/bodies.
 spring.cloud.openfeign.client.config.default.logger-level: basic
 logging.level.tn.esprit.challengehub.talent.client: DEBUG
+
+talent.ms1.token-uri: ${MS7_MS1_TOKEN_URI:http://localhost:8180/realms/challengehub/protocol/openid-connect/token}
+talent.ms1.client-id: ${MS7_MS1_CLIENT_ID:talent-ms1}
+talent.ms1.client-secret: ${MS7_MS1_CLIENT_SECRET:}

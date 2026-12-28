@@ -90,3 +90,5 @@ par identifiant, les problèmes d’un hackathon, les inputs/sorties visibles
 (`/api/problemes/{id}/exemples`) et les tests complets protégés (`/cas-tests`).
 Une exécution MS5 lit ces enregistrements sans les modifier.
 Voir le [parcours multi-services](../../documentation/technical/verification-donnees-swagger.md).
+
+La vérification de propriété lit `organisateurSub` dans MS2 et le compare au `sub` du JWT. `organisateurId` est un UUID MS1 ; un claim numérique `userId` ne donne aucun droit de propriété. Les anciens hackathons sans `organisateurSub` doivent être migrés explicitement ou recréés via MS2.

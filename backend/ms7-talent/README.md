@@ -98,3 +98,9 @@ vrais documents enregistrés avec filtres et pagination. Les droits sont appliqu
 avant la pagination : propriétaire, recruteur autorisé ou ADMIN. Une exécution MS5
 ne crée pas directement de portfolio : MS6 alimente les participations après
 validation du classement. Voir le [parcours multi-services](../../documentation/technical/verification-donnees-swagger.md).
+
+### MS7 → MS1 authentifié
+
+Le client Feign UtilisateurClient utilise le compte dédié `talent-ms1` (audience `user-service`). Son token est mis en cache jusqu’à son expiration, avec une marge de 30 secondes. Aucun rôle administrateur n’est nécessaire. Le secret `MS7_MS1_CLIENT_SECRET` reste dans `infrastructure/.env`, ignoré par Git.
+
+Pour le Keycloak local déjà initialisé, exécuter `python infrastructure/keycloak/scripts/configure-communication-clients.py` avec httpx installé. Ce script ajoute le client à audience limitée, synchronise les audiences prévues par le realm versionné et complète les secrets MS4/MS7 sans les afficher ni réinitialiser les utilisateurs.

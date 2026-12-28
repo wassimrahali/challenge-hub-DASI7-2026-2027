@@ -1,3 +1,5 @@
+> **Vue conseillée pour la validation :** choisir **Validation - Communications** dans le Swagger Gateway. Cette vue est désormais sélectionnée par défaut : six sections, 24 opérations et un seul formulaire Keycloak. Le guide actuel est [soutenance-communications.md](soutenance-communications.md). Les étapes ci-dessous décrivent l’ancien parcours ; pour les contrats UUID/sub actuels, utiliser le guide et GET `/api/platform/scenarios`.
+
 # Un Swagger pour toute l’application
 
 Ouvrir **http://localhost:8080/swagger-ui.html**. La page redirige vers l’interface

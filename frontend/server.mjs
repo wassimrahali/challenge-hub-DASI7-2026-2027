@@ -13,7 +13,7 @@ http.createServer(async(req,res)=>{
   if(url.pathname==='/teacher.json') return send(res,200,await readFile(path.join(root,'../documentation/technical/demo-soutenance.json')));
   if(url.pathname==='/teacher-guide') return send(res,200,await readFile(path.join(root,'../documentation/technical/soutenance-communications.md')),'text/plain; charset=utf-8');
   if(url.pathname==='/demo.json') return send(res,200,await readFile(path.join(root,'../documentation/technical/demo-communications.json')));
-  if(url.pathname==='/guide') return send(res,200,await readFile(path.join(root,'../documentation/technical/communications-completes-swagger.md')),'text/plain; charset=utf-8');
+  if(url.pathname==='/guide') return send(res,200,await readFile(path.join(root,'../documentation/technical/soutenance-communications.md')),'text/plain; charset=utf-8');
   const match=url.pathname.match(/^\/services\/(ms2|ms3|ms5|ms6|ms7)(\/api\/.*)$/);
   if(match){
    const target=`http://127.0.0.1:${services[match[1]]}${match[2]}${url.search}`;

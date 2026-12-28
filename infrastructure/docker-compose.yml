@@ -4,6 +4,7 @@ x-spring-common: &spring-common
   restart: unless-stopped
   environment: &spring-env
     SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+    CONFIG_SERVER_URL: http://config-server:8888
     EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
     KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/challengehub
@@ -340,6 +341,9 @@ services:
     environment:
       <<: *spring-env
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/certs
+      MS7_MS1_TOKEN_URI: http://keycloak:8080/realms/challengehub/protocol/openid-connect/token
+      MS7_MS1_CLIENT_ID: talent-ms1
+      MS7_MS1_CLIENT_SECRET: ${MS7_MS1_CLIENT_SECRET:?Set MS7_MS1_CLIENT_SECRET in infrastructure/.env}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_USERNAME: ${SMTP_USERNAME:-}

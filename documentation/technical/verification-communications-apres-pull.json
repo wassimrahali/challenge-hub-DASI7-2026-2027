@@ -1,0 +1,22 @@
+{
+  "checks": [
+    "MS1 reconstruite : lecture anonyme refusée (401), JWT utilisateur accepté (200).",
+    "MS2 reconstruite → MS1 protégée : création du hackathon avec UUID/sub réussie.",
+    "MS3 corrigée → nouvelle MS2 : création et lecture des tests autorisées par sub ; tests cachés masqués.",
+    "MS5 → MS3 via OpenFeign et runner isolé : ACCEPTED.",
+    "MS4 reconstruite → RabbitMQ → MS5 → Feign MS4/MS3 → MS6 : résultat et notifications persistés, statut MS4 EXÉCUTÉE.",
+    "MS6 reconstruite → MS2 avec token de service → MS7 : classement validé et participation MongoDB enregistrée.",
+    "MS7 → MS6 via Feign : filtrage du candidat visible réussi.",
+    "MS7 → MS1 protégée avec client_credentials → SMTP Mailpit : candidature CONTACTE et email du scénario reçu."
+  ],
+  "hackathonId": 10,
+  "problemeId": 7,
+  "equipeId": 4,
+  "soumissionId": "6b2ca63c2d56dc669828fb6d",
+  "verdict": "ACCEPTED",
+  "pourcentage": "100.00",
+  "candidatureId": "6b2ca64dfe7d451b934daa57",
+  "mailpitMessageId": "bPw29FzBka83BLjCdwCQYd",
+  "dateContact": "2026-12-24T04:57:53.131",
+  "statut": "SUCCES"
+}
