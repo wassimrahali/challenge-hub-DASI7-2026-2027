@@ -72,11 +72,6 @@ yarn.lock
 test-output/
 reports/
 
-# Local project assessment reports
-/documentation/technical/rapport-etat-architecture.md
-/documentation/technical/reste-a-faire-par-microservice.md
-/documentation/technical/correction-identites-communications.md
-
 # Generated documents and binaries (keep intentionally for project docs)
 # Add project-specific ignore patterns here as needed.
 
