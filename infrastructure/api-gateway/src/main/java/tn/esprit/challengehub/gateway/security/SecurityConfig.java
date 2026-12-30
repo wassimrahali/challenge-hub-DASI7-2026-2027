@@ -31,6 +31,7 @@ public class SecurityConfig {
                 .authorizeExchange(exchange -> exchange
                         .pathMatchers(HttpMethod.PATCH, "/api/soumissions/*/statut").denyAll()
                         .pathMatchers(HttpMethod.POST, "/api/executions").denyAll()
+                        .pathMatchers(HttpMethod.GET, "/api/executions/meilleures").denyAll()
                         .pathMatchers(HttpMethod.POST, "/api/classements/scores").denyAll()
                         .pathMatchers(HttpMethod.POST, "/api/portfolios/participations").denyAll()
                         .pathMatchers(HttpMethod.GET, "/api/problemes/*/tests", "/api/problemes/*/cas-tests", "/api/problemes/cas-tests/*").denyAll()

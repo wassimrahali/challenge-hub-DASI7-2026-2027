@@ -1,5 +1,14 @@
 package tn.esprit.challengehub.soumission.config;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -23,19 +32,30 @@ import java.util.Map;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+            @Value("${soumission.internal-token:}") String internalToken) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
+                .httpBasic(basic -> basic.disable())
+                .formLogin(form -> form.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info",
                                 "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                         .permitAll()
-                        .requestMatchers("/api/soumissions/*/statut")
-                        .permitAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/soumissions/*/statut")
+                        .access((authentication, context) -> new AuthorizationDecision(
+                                validInternalToken(context.getRequest(), internalToken)
+                                || AuthenticatedAuthorizationManager.<RequestAuthorizationContext>authenticated()
+                                        .check(authentication, context).isGranted()))
                         .requestMatchers("/api/soumissions/meilleures")
                         .hasRole("ORGANISATEUR")
                         .requestMatchers(HttpMethod.GET, "/api/soumissions/*")
-                        .permitAll()
+                        .access((authentication, context) -> new AuthorizationDecision(
+                                validInternalToken(context.getRequest(), internalToken)
+                                || AuthenticatedAuthorizationManager.<RequestAuthorizationContext>authenticated()
+                                        .check(authentication, context).isGranted()))
                         .requestMatchers(HttpMethod.POST, "/api/soumissions")
                         .hasRole("PARTICIPANT")
                         .anyRequest()
@@ -43,6 +63,14 @@ public class SecurityConfig {
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .build();
+    }
+
+    private static boolean validInternalToken(HttpServletRequest request, String expected) {
+        String supplied = request.getHeader("X-MS5-Internal-Token");
+        if (supplied == null) supplied = request.getHeader("X-Internal-Token");
+        return expected != null && !expected.isBlank() && supplied != null
+                && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                        supplied.getBytes(StandardCharsets.UTF_8));
     }
 
     private Converter<Jwt, ? extends AbstractAuthenticationToken> jwtAuthenticationConverter() {

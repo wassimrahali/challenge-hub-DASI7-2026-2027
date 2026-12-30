@@ -138,6 +138,7 @@ public class ApplicationCatalog {
     }
     private boolean internal(String method,String path) {
         return (method.equals("patch")&&path.matches("/api/soumissions/[^/]+/statut"))
+            || (method.equals("get")&&path.equals("/api/executions/meilleures"))
             || (method.equals("post")&&Set.of("/api/executions","/api/classements/scores","/api/portfolios/participations").contains(path))
             || (method.equals("get")&&(path.matches("/api/problemes/[^/]+/(tests|cas-tests)")||path.matches("/api/problemes/cas-tests/[^/]+")));
     }

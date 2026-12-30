@@ -1,0 +1,13 @@
+# Development on the host: publish databases and the optional Java Feign worker.
+# Use together with docker-compose.yml, never as a standalone file.
+services:
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]
+  mongo:
+    ports: ["127.0.0.1:27017:27017"]
+  mysql:
+    ports: ["127.0.0.1:3306:3306"]
+  mailpit:
+    ports: ["127.0.0.1:1025:1025"]
+  execution-feign:
+    ports: ["127.0.0.1:8088:8080"]

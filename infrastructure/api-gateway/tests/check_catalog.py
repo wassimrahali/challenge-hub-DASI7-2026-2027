@@ -31,6 +31,7 @@ walk(spec)
 for path,method in [('/api/soumissions/{id}/statut','patch'),('/api/executions','post'),('/api/classements/scores','post'),('/api/portfolios/participations','post')]:
     assert spec['paths'][path][method]['x-internal'] is True, (path,'internal marker missing')
 assert '/api/platform/scenarios' in spec['paths']
+assert spec['paths']['/api/executions/meilleures']['get']['x-internal'] is True
 assert '/api/platform/services' in spec['paths']
 assert '/api/platform/health/{service}' in spec['paths']
 print(f'Catalogue : 7 MS, {len(operations)} opérations, {len(refs)} références résolues, identifiants uniques et routes internes signalées.')

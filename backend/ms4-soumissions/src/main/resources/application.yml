@@ -63,6 +63,12 @@ springdoc:
   api-docs:
     path: /v3/api-docs
   swagger-ui:
+    oauth2-redirect-url: http://localhost:8084/swagger-ui/oauth2-redirect.html
+    oauth:
+      client-id: challengehub-swagger
+      use-pkce-with-authorization-code-grant: true
+      additional-query-string-params:
+        prompt: login
     path: /swagger-ui.html
 
 management:

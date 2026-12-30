@@ -218,3 +218,9 @@ Aucun changement MS4 n’est nécessaire pour ces ajouts MS5.
 Chaque réponse expose la clé MySQL `executionId`, les identifiants du contexte et
 `creeLe`. `GET /api/executions/{soumissionId}/soumission` lit la source dans MS4 via
 Feign sans le modifier. Voir le [parcours avant/après multi-services](../../documentation/technical/verification-donnees-swagger.md).
+
+### Contrat des verdicts et accès interne
+
+Le verdict public actuel est `TIMEOUT` (équivalent fonctionnel de `TIME_LIMIT_EXCEEDED` dans le cahier). Les autres verdicts sont `ACCEPTED`, `WRONG_ANSWER`, `RUNTIME_ERROR` et `COMPILATION_ERROR`. Le statut par test `MEMORY_LIMIT` produit un verdict global `RUNTIME_ERROR`. Ces noms sont conservés pour éviter de casser les clients et les résultats persistés ; une éventuelle migration du vocabulaire doit être coordonnée.
+
+`GET /api/executions/meilleures` est une lecture interne autorisée pour MS4, ADMIN ou EXECUTION_OPERATOR sur MS5 et bloquée par la Gateway. Pour consulter les solutions côté organisateur, utiliser `GET /api/soumissions/meilleures` : MS4 vérifie le propriétaire du hackathon.

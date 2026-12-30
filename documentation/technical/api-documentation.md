@@ -59,7 +59,7 @@ Chaque service documente son API : `springdoc-openapi` (Swagger UI sur `/swagger
 | :--- | :--- | :--- |
 | `POST /api/executions` | Lancer l'exécution d'une soumission (interne, MS4) | 202, 404, 409 |
 | `GET /api/executions/{soumissionId}` | Verdict, pourcentage, résultat par test | 200, 403, 404 |
-| `GET /api/executions/meilleures?problemeId=` | Meilleurs résultats | 200 |
+| `GET /api/executions/meilleures?problemeId=` | Interne MS4 : meilleures exécutions ; bloqué via Gateway | 200 en direct autorisé, 403 via Gateway |
 
 ### MS6 — Classement
 
